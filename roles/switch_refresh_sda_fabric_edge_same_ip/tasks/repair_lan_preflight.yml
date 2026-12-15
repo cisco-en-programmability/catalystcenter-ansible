@@ -1,0 +1,25 @@
+---
+- name: Read active LAN Automation session IDs
+  cisco.catalystcenter.lan_automation_sessions_info:
+  register: edge_same_ip_repair_active_sessions
+  no_log: true
+
+- name: Read seed details for active LAN Automation sessions
+  cisco.catalystcenter.lan_automation_status_info:
+    id: "{{ edge_same_ip_active_session }}"
+  register: edge_same_ip_repair_session_details
+  loop: "{{ edge_same_ip_repair_active_sessions | cisco.catalystcenter.edge_same_ip_active_session_ids }}"
+  loop_control:
+    loop_var: edge_same_ip_active_session
+  no_log: true
+
+- name: Require affected seeds to be free of active LAN Automation sessions
+  ansible.builtin.assert:
+    that:
+      - >-
+        edge_same_ip_repair_session_details.results |
+        cisco.catalystcenter.edge_same_ip_recovery_lan_idle(edge_same_ip_plan, edge_same_ip_manifest)
+    fail_msg: >-
+      A LAN Automation session is still active on a seed for the corrected batch.
+      Wait for the session to end before retrying.
+    quiet: true

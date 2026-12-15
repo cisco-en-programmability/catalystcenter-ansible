@@ -1,0 +1,32 @@
+---
+- name: Check whether this batch already has a snapshot
+  ansible.builtin.stat:
+    path: "{{ edge_same_ip_snapshot_root }}/{{ edge_same_ip_batch_plan.name }}/manifest.json"
+    follow: false
+    get_checksum: false
+    get_mime: false
+  register: edge_same_ip_preflight_manifest
+
+- name: Check source inventory for a batch without a snapshot
+  when: not edge_same_ip_preflight_manifest.stat.exists
+  no_log: true
+  block:
+    - name: Read all source switch identities for the batch
+      cisco.catalystcenter.network_device_info:
+        managementIpAddress: "{{ edge_same_ip_batch_plan.ips }}"
+        limit: 500
+      register: edge_same_ip_capture_inventory
+
+    - name: Normalize the source inventory response after the lookup
+      ansible.builtin.set_fact:
+        edge_same_ip_preflight_records: >-
+          {{ edge_same_ip_capture_inventory | cisco.catalystcenter.edge_same_ip_devices }}
+
+    - name: Keep the source records for capture and collect missing management IPs
+      ansible.builtin.set_fact:
+        edge_same_ip_capture_records_by_batch: >-
+          {{ edge_same_ip_capture_records_by_batch |
+             combine({edge_same_ip_batch_plan.name: edge_same_ip_preflight_records}) }}
+        edge_same_ip_missing_source_ips: >-
+          {{ edge_same_ip_missing_source_ips + (edge_same_ip_batch_plan.ips |
+             difference(edge_same_ip_preflight_records | map(attribute='managementIpAddress', default='') | list)) }}

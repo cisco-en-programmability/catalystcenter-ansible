@@ -1,0 +1,60 @@
+---
+- name: Resolve the selected fabric for the fresh capture batch
+  ansible.builtin.include_tasks: resolve_fabric.yml
+  vars:
+    edge_same_ip_plan: "{{ edge_same_ip_batch_plan }}"
+    edge_same_ip_manifest: {}
+
+- name: Verify the source switch memberships in the selected fabric
+  block:
+    - name: Validate source identities before querying fabric memberships
+      ansible.builtin.set_fact:
+        edge_same_ip_source_identities: >-
+          {{ edge_same_ip_capture_records_by_batch[edge_same_ip_batch_plan.name] |
+             cisco.catalystcenter.edge_same_ip_identities(edge_same_ip_batch_plan.ips) }}
+      no_log: true
+
+    - name: Query each source UUID in the selected fabric
+      cisco.catalystcenter.sda_fabric_devices_info:
+        fabricId: "{{ edge_same_ip_fabric_id }}"
+        networkDeviceId: "{{ edge_same_ip_source_identity.uuid }}"
+        limit: 500
+      loop: "{{ edge_same_ip_source_identities }}"
+      loop_control:
+        loop_var: edge_same_ip_source_identity
+        label: "{{ edge_same_ip_source_identity.management_ip }}"
+      register: edge_same_ip_source_fabric_lookups
+      # Validate each action status below so Ansible does not display the raw controller error.
+      failed_when: false
+      no_log: true
+
+    - name: Identify missing and unsupported source fabric memberships
+      ansible.builtin.set_fact:
+        edge_same_ip_source_fabric_result: >-
+          {{ edge_same_ip_source_identities |
+             cisco.catalystcenter.edge_same_ip_source_fabric_membership(
+               edge_same_ip_source_fabric_lookups.results, edge_same_ip_fabric_id) }}
+      no_log: true
+  rescue:
+    - name: Report a source fabric membership verification error
+      ansible.builtin.fail:
+        msg: >-
+          Unable to verify source fabric membership for batch {{ edge_same_ip_batch_plan.name }}
+          in fabric {{ edge_same_ip_batch_plan.site }}.
+          Check the Catalyst Center fabric device query and retry.
+
+- name: Keep the resolved fabric ID for snapshot capture
+  ansible.builtin.set_fact:
+    edge_same_ip_source_fabric_ids: >-
+      {{ edge_same_ip_source_fabric_ids | combine({edge_same_ip_batch_plan.name: edge_same_ip_fabric_id}) }}
+  no_log: true
+
+- name: Record batches with missing or unsupported source switches
+  ansible.builtin.set_fact:
+    edge_same_ip_source_fabric_issues: >-
+      {{ edge_same_ip_source_fabric_issues + [edge_same_ip_source_fabric_result |
+         combine({'name': edge_same_ip_batch_plan.name, 'site': edge_same_ip_batch_plan.site})] }}
+  when: >-
+    edge_same_ip_source_fabric_result.missing_ips | length > 0 or
+    edge_same_ip_source_fabric_result.unsupported_ips | length > 0
+  no_log: true
