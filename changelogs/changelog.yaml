@@ -512,3 +512,19 @@ releases:
         - assurance_issue_workflow_manager - Disabling a system issue without ``threshold_value`` or ``priority`` no longer fails, and the threshold is now compared against the value returned by Catalyst Center.
         - CVP wireless_design - The Jinja template no longer leaves indentation from block tags in the generated YAML.
         - CVP users_and_roles - The Jinja template no longer defines ``user_details`` twice, which dropped the first user.
+  2.16.0:
+    release_date: "2026-12-15"
+    changes:
+      release_summary: Added non-fabric and SDA fabric switch refresh workflows, device readiness checks, and workflow manager fixes.
+      minor_changes:
+        - Added ``switch_refresh_non_fabric_playbook_config_generator`` and ``switch_refresh_non_fabric_workflow_manager`` for generating and applying non-fabric switch refresh configurations, including optional interface migration.
+        - Added the ``switch_refresh_sda_fabric_border`` role with prepare and cutover phases, border capability validation, role inheritance, and manifest-based recovery.
+        - Added the ``switch_refresh_sda_fabric_distribution`` role with prepare and cleanup phases, Discovery or LAN Automation onboarding, routed-link setup, and hostname-transfer recovery.
+        - network_devices_info_workflow_manager - Added optional ``collectionStatus`` and ``managementState`` readiness checks with configurable readiness timeouts.
+        - sda_fabric_devices_playbook_config_generator and sda_fabric_devices_workflow_manager - Improved export and replay handling for existing fabric devices, border capabilities, and IP transit handoffs.
+        - Raised the minimum ``ansible.utils`` dependency to 2.2.0.
+        - Added regression coverage for the switch refresh workflows, readiness checks, border capabilities, and workflow manager changes.
+      bugfixes:
+        - template_workflow_manager - Report template deployment failures accurately, including failures identified by deployment IDs.
+        - user_role_workflow_manager - Improve sanitized reporting of user and role update failures, including HTTP errors and timeouts.
+        - lan_automation_workflow_manager and switch refresh workflows - Improve handling of readiness, onboarding, and error-reporting paths.
