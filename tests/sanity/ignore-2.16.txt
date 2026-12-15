@@ -75,6 +75,7 @@ plugins/modules/inventory_playbook_config_generator.py import-2.7!skip
 plugins/modules/inventory_workflow_manager.py import-2.7!skip
 plugins/modules/ise_radius_integration_playbook_config_generator.py import-2.7!skip
 plugins/modules/ise_radius_integration_workflow_manager.py import-2.7!skip
+plugins/modules/lan_automation_playbook_config_generator.py import-2.7!skip
 plugins/modules/lan_automation_workflow_manager.py import-2.7!skip
 plugins/modules/network_compliance_workflow_manager.py import-2.7!skip
 plugins/modules/network_devices_info_workflow_manager.py import-2.7!skip

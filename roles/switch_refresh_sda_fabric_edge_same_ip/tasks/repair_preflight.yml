@@ -1,0 +1,41 @@
+---
+- name: Read corrected chassis serials from Inventory
+  cisco.catalystcenter.network_device_info:
+    serialNumber: "{{ edge_same_ip_plan.serial_by_ip[edge_same_ip_correction_ip].split(',') }}"
+    limit: 500
+  register: edge_same_ip_corrected_serial_lookup
+  loop: "{{ edge_same_ip_corrections_by_batch[edge_same_ip_plan.name] }}"
+  loop_control:
+    loop_var: edge_same_ip_correction_ip
+  no_log: true
+
+- name: Require corrected chassis serials to be available at their expected IPs
+  ansible.builtin.assert:
+    that:
+      - >-
+        edge_same_ip_corrected_record | cisco.catalystcenter.edge_same_ip_devices |
+        map(attribute='managementIpAddress') | difference([edge_same_ip_corrected_record.edge_same_ip_correction_ip]) |
+        length == 0
+    fail_msg: A corrected serial is already in Inventory at another management IP.
+    quiet: true
+  loop: "{{ edge_same_ip_corrected_serial_lookup.results }}"
+  loop_control:
+    loop_var: edge_same_ip_corrected_record
+  no_log: true
+
+- name: Read current identities at the corrected batch IPs
+  ansible.builtin.include_tasks: refresh_inventory.yml
+
+- name: Check the identity of any replacement already in Inventory
+  ansible.builtin.assert:
+    that:
+      - >-
+        (edge_same_ip_inventory_lookup |
+         cisco.catalystcenter.edge_same_ip_ready(edge_same_ip_plan, edge_same_ip_manifest, check_hostname=false))
+        is boolean
+    quiet: true
+  no_log: true
+
+- name: Check active LAN Automation sessions for the corrected batch
+  ansible.builtin.include_tasks: repair_lan_preflight.yml
+  when: edge_same_ip_plan.onboarding_method == 'lan_automation'

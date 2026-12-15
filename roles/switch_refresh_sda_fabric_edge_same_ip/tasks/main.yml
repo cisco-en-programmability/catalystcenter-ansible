@@ -1,0 +1,263 @@
+---
+- name: Validate same-IP refresh execution controls
+  ansible.builtin.assert:
+    that:
+      - switch_refresh_sda_fabric_edge_same_ip_phase in ['capture_and_remove', 'restore']
+      - not ansible_check_mode
+      - ansible_play_hosts_all | length == 1
+      - catalystcenter_host is string
+      - catalystcenter_host | trim | length > 0
+      - catalystcenter_version is version('2.3.7.9', '>=')
+      - switch_refresh_sda_fabric_edge_same_ip_snapshot_dir is string
+      - switch_refresh_sda_fabric_edge_same_ip_snapshot_dir is match('^/.+')
+      - switch_refresh_sda_fabric_edge_same_ip_snapshot_dir == (switch_refresh_sda_fabric_edge_same_ip_snapshot_dir | trim)
+      - (switch_refresh_sda_fabric_edge_same_ip_config_verify | type_debug) == 'bool'
+      - (switch_refresh_sda_fabric_edge_same_ip_swim_enabled | type_debug) == 'bool'
+      - (switch_refresh_sda_fabric_edge_same_ip_swim_config_verify | type_debug) == 'bool'
+      - switch_refresh_sda_fabric_edge_same_ip_timeout | int > 0
+      - switch_refresh_sda_fabric_edge_same_ip_poll_interval | int > 0
+      - switch_refresh_sda_fabric_edge_same_ip_lan_automation_timeout | int > 0
+      - switch_refresh_sda_fabric_edge_same_ip_lan_automation_poll_interval | int > 0
+    fail_msg: >-
+      Same-IP refresh requires one play host, Catalyst Center >= 2.3.7.9,
+      capture_and_remove or restore phase, an explicit absolute persistent
+      snapshot directory, boolean verification/SWIM controls, and positive polling controls. Check mode cannot
+      capture or restore live controller state; use --syntax-check instead.
+
+- name: Require an explicit recovery directory for phase-2 serial corrections
+  ansible.builtin.assert:
+    that:
+      - (switch_refresh_sda_fabric_edge_same_ip_serial_corrections | type_debug) == 'list'
+      - >-
+        switch_refresh_sda_fabric_edge_same_ip_serial_corrections | length == 0 or
+        (switch_refresh_sda_fabric_edge_same_ip_phase == 'restore' and
+         switch_refresh_sda_fabric_edge_same_ip_recovery_snapshot_dir is string and
+         switch_refresh_sda_fabric_edge_same_ip_recovery_snapshot_dir is match('^/.+') and
+         switch_refresh_sda_fabric_edge_same_ip_recovery_snapshot_dir ==
+           (switch_refresh_sda_fabric_edge_same_ip_recovery_snapshot_dir | trim))
+    fail_msg: >-
+      serial_corrections must be a list. A nonempty list requires the restore
+      phase and an absolute recovery_snapshot_dir.
+    quiet: true
+
+- name: Build all same-IP refresh batch plans before controller changes
+  ansible.builtin.set_fact:
+    edge_same_ip_plans: >-
+      {{ switch_refresh_sda_fabric_edge_same_ip_batches |
+         cisco.catalystcenter.edge_same_ip_plan(switch_refresh_sda_fabric_edge_same_ip_swim_enabled) }}
+    edge_same_ip_controller: "{{ catalystcenter_host | lower | trim }}"
+    edge_same_ip_manifests: {}
+    edge_same_ip_corrections_by_batch: {}
+    edge_same_ip_capture_records_by_batch: {}
+    edge_same_ip_missing_source_ips: []
+    edge_same_ip_source_fabric_ids: {}
+    edge_same_ip_source_fabric_issues: []
+    edge_same_ip_source_root: "{{ switch_refresh_sda_fabric_edge_same_ip_snapshot_dir | regex_replace('/+$', '') }}"
+    edge_same_ip_snapshot_root: "{{ switch_refresh_sda_fabric_edge_same_ip_snapshot_dir | regex_replace('/+$', '') }}"
+    edge_same_ip_poll_delay: "{{ switch_refresh_sda_fabric_edge_same_ip_poll_interval | int }}"
+    edge_same_ip_poll_retries: >-
+      {{ ((switch_refresh_sda_fabric_edge_same_ip_timeout | int) +
+          (switch_refresh_sda_fabric_edge_same_ip_poll_interval | int) - 1) //
+         (switch_refresh_sda_fabric_edge_same_ip_poll_interval | int) }}
+  no_log: true
+
+- name: Execute same-IP refresh on the Ansible controller
+  delegate_to: localhost
+  vars:
+    edge_same_ip_replacement_serials: >-
+      {{ edge_same_ip_plans | map(attribute='serial_by_ip') |
+         map('dict2items') | flatten | map(attribute='value') |
+         map('split', ',') | flatten | unique | list }}
+  module_defaults:
+    cisco.catalystcenter.network_device_info: &edge_same_ip_connection
+      catalystcenter_host: "{{ catalystcenter_host }}"
+      catalystcenter_username: "{{ catalystcenter_username }}"
+      catalystcenter_password: "{{ catalystcenter_password }}"
+      catalystcenter_verify: "{{ catalystcenter_verify }}"
+      catalystcenter_port: "{{ catalystcenter_port }}"
+      catalystcenter_version: "{{ catalystcenter_version }}"
+      catalystcenter_debug: false
+    cisco.catalystcenter.sda_provision_device_info: *edge_same_ip_connection
+    cisco.catalystcenter.sda_fabric_devices_info: *edge_same_ip_connection
+    cisco.catalystcenter.sites_info: *edge_same_ip_connection
+    cisco.catalystcenter.sda_fabric_sites_info: *edge_same_ip_connection
+    cisco.catalystcenter.sda_fabric_zones_info: *edge_same_ip_connection
+    cisco.catalystcenter.lan_automation_sessions_info: *edge_same_ip_connection
+    cisco.catalystcenter.lan_automation_status_info: *edge_same_ip_connection
+    cisco.catalystcenter.inventory_playbook_config_generator: &edge_same_ip_workflow
+      <<: *edge_same_ip_connection
+      catalystcenter_log: false
+      catalystcenter_api_task_timeout: "{{ switch_refresh_sda_fabric_edge_same_ip_timeout | int }}"
+      catalystcenter_task_poll_interval: "{{ switch_refresh_sda_fabric_edge_same_ip_poll_interval | int }}"
+    cisco.catalystcenter.provision_playbook_config_generator: *edge_same_ip_workflow
+    cisco.catalystcenter.sda_fabric_devices_playbook_config_generator: *edge_same_ip_workflow
+    cisco.catalystcenter.sda_host_port_onboarding_playbook_config_generator: *edge_same_ip_workflow
+    cisco.catalystcenter.sda_host_port_migration_playbook_config_generator: *edge_same_ip_workflow
+    cisco.catalystcenter.inventory_workflow_manager: *edge_same_ip_workflow
+    cisco.catalystcenter.provision_workflow_manager: *edge_same_ip_workflow
+    cisco.catalystcenter.sda_fabric_devices_workflow_manager: *edge_same_ip_workflow
+    cisco.catalystcenter.sda_host_port_onboarding_workflow_manager: *edge_same_ip_workflow
+    cisco.catalystcenter.fabric_devices_info_workflow_manager: *edge_same_ip_workflow
+    cisco.catalystcenter.lan_automation_workflow_manager: *edge_same_ip_workflow
+    cisco.catalystcenter.lan_automation_playbook_config_generator: *edge_same_ip_workflow
+    cisco.catalystcenter.discovery_workflow_manager: *edge_same_ip_workflow
+    cisco.catalystcenter.swim_workflow_manager: *edge_same_ip_workflow
+  block:
+    - name: Validate the format of each replacement chassis serial before teardown
+      ansible.builtin.assert:
+        that:
+          - edge_same_ip_replacement_serials | reject('match', '^[A-Z0-9]{11}$') | list | length == 0
+        fail_msg: >-
+          Each replacement serial must be exactly 11 alphanumeric characters.
+          For a stack, supply a comma-separated list of 11-character member serials.
+        quiet: true
+      when: switch_refresh_sda_fabric_edge_same_ip_phase == 'capture_and_remove'
+
+    - name: Inspect snapshot root without following links
+      ansible.builtin.stat:
+        path: "{{ edge_same_ip_snapshot_root }}"
+        follow: false
+      register: edge_same_ip_root_stat
+
+    - name: Require a real snapshot directory
+      ansible.builtin.assert:
+        that:
+          - edge_same_ip_snapshot_root | length > 0
+          - >-
+            not edge_same_ip_root_stat.stat.exists or
+            (edge_same_ip_root_stat.stat.isdir | default(false) and not edge_same_ip_root_stat.stat.islnk | default(false))
+          - switch_refresh_sda_fabric_edge_same_ip_serial_corrections | length == 0 or edge_same_ip_root_stat.stat.exists
+        fail_msg: A serial correction requires an existing snapshot root. The snapshot root must be a real directory.
+
+    - name: Create protected persistent snapshot root
+      ansible.builtin.file:
+        path: "{{ edge_same_ip_snapshot_root }}"
+        state: directory
+        mode: '0700'
+      when: switch_refresh_sda_fabric_edge_same_ip_serial_corrections | length == 0
+
+    - name: Acquire exclusive snapshot lock
+      ansible.builtin.command:
+        argv:
+          - mkdir
+          - '-m'
+          - '0700'
+          - "{{ edge_same_ip_snapshot_root }}/.lock"
+      changed_when: true
+
+    - name: Run batches while holding the snapshot lock
+      block:
+        - name: Prepare the corrected snapshot and acquire its lock
+          ansible.builtin.include_tasks: repair_snapshot.yml
+          when: switch_refresh_sda_fabric_edge_same_ip_serial_corrections | length > 0
+
+        - name: Check replacement serials before any old-device removal
+          cisco.catalystcenter.network_device_info:
+            serialNumber: "{{ edge_same_ip_replacement_serials }}"
+            limit: 500
+          register: edge_same_ip_replacement_preflight
+          when: switch_refresh_sda_fabric_edge_same_ip_phase == 'capture_and_remove'
+          no_log: true
+
+        - name: Require replacement serials to be distinct from existing inventory
+          ansible.builtin.assert:
+            that:
+              - (edge_same_ip_replacement_preflight | cisco.catalystcenter.edge_same_ip_devices | length) == 0
+            fail_msg: >-
+              Replacement serials already exist in controller inventory.
+              Verify the replacement identities and onboarding preparation before
+              removing any old switches.
+          when: switch_refresh_sda_fabric_edge_same_ip_phase == 'capture_and_remove'
+          no_log: true
+
+        - name: Read source inventory for all fresh capture batches
+          ansible.builtin.include_tasks: preflight_capture.yml
+          loop: "{{ edge_same_ip_plans }}"
+          loop_control:
+            loop_var: edge_same_ip_batch_plan
+            label: "{{ edge_same_ip_batch_plan.name }}"
+          when: switch_refresh_sda_fabric_edge_same_ip_phase == 'capture_and_remove'
+          no_log: true
+
+        - name: Require every source switch to exist in inventory before capture
+          ansible.builtin.assert:
+            that:
+              - edge_same_ip_missing_source_ips | length == 0
+            fail_msg: >-
+              Capture cannot proceed. Source devices not found in Catalyst Center Inventory:
+              {{ edge_same_ip_missing_source_ips | sort | join(', ') }}.
+            quiet: true
+          when: switch_refresh_sda_fabric_edge_same_ip_phase == 'capture_and_remove'
+
+        - name: Check source fabric membership for all fresh capture batches
+          ansible.builtin.include_tasks: preflight_fabric.yml
+          loop: "{{ edge_same_ip_plans }}"
+          loop_control:
+            loop_var: edge_same_ip_batch_plan
+            label: "{{ edge_same_ip_batch_plan.name }}"
+          when:
+            - switch_refresh_sda_fabric_edge_same_ip_phase == 'capture_and_remove'
+            - edge_same_ip_batch_plan.name in edge_same_ip_capture_records_by_batch
+          no_log: true
+
+        - name: Require eligible fabric membership for all fresh source switches
+          ansible.builtin.assert:
+            that:
+              - edge_same_ip_source_fabric_issues | length == 0
+            fail_msg: |
+              Capture cannot proceed. Source fabric membership validation failed.
+              {% for issue in edge_same_ip_source_fabric_issues %}
+              Batch {{ issue.name }} (fabric {{ issue.site }}).
+              {% if issue.missing_ips %}
+              Source switches missing from this fabric: {{ issue.missing_ips | join(', ') }}.
+              {% endif %}
+              {% if issue.unsupported_ips %}
+              Source switches without the EDGE_NODE-only role: {{ issue.unsupported_ips | join(', ') }}.
+              {% endif %}
+              {% endfor %}
+            quiet: true
+          when: switch_refresh_sda_fabric_edge_same_ip_phase == 'capture_and_remove'
+
+        - name: Prepare all batch snapshots before any device mutation
+          ansible.builtin.include_tasks: batch.yml
+          loop: "{{ edge_same_ip_plans }}"
+          loop_control:
+            loop_var: edge_same_ip_batch_plan
+            label: "{{ edge_same_ip_batch_plan.name }}"
+          vars:
+            edge_same_ip_run_stage: capture
+          no_log: true
+
+        - name: Validate all saved onboarding scopes and generated seed claims
+          ansible.builtin.assert:
+            that:
+              - edge_same_ip_plans | cisco.catalystcenter.edge_same_ip_onboarding_preflight(edge_same_ip_manifests)
+          no_log: true
+
+        - name: Refresh each complete batch in configured order
+          ansible.builtin.include_tasks: batch.yml
+          loop: "{{ edge_same_ip_plans }}"
+          loop_control:
+            loop_var: edge_same_ip_batch_plan
+            label: "{{ edge_same_ip_batch_plan.name }}"
+          vars:
+            edge_same_ip_run_stage: execute
+          no_log: true
+      always:
+        - name: Release locks held by the refresh
+          block:
+            - name: Release the recovered snapshot lock
+              ansible.builtin.file:
+                path: "{{ edge_same_ip_repair_result.snapshot_dir }}/.lock"
+                state: absent
+              when:
+                - switch_refresh_sda_fabric_edge_same_ip_serial_corrections | length > 0
+                - edge_same_ip_repair_result.snapshot_dir is defined
+                - edge_same_ip_recovery_lock is defined
+                - edge_same_ip_recovery_lock is succeeded
+                - edge_same_ip_recovery_lock is changed
+          always:
+            - name: Release the original snapshot lock
+              ansible.builtin.file:
+                path: "{{ edge_same_ip_source_root }}/.lock"
+                state: absent

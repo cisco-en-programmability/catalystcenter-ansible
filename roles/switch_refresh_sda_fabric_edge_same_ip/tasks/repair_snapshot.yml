@@ -1,0 +1,38 @@
+---
+- name: Rebuild or reuse the separate recovery snapshot
+  cisco.catalystcenter.switch_refresh_sda_fabric_edge_same_ip_repair:
+    source: "{{ edge_same_ip_source_root }}"
+    destination: "{{ switch_refresh_sda_fabric_edge_same_ip_recovery_snapshot_dir }}"
+    batches: "{{ switch_refresh_sda_fabric_edge_same_ip_batches }}"
+    plans: "{{ edge_same_ip_plans }}"
+    corrections: "{{ switch_refresh_sda_fabric_edge_same_ip_serial_corrections }}"
+    controller: "{{ edge_same_ip_controller }}"
+    swim_enabled: "{{ switch_refresh_sda_fabric_edge_same_ip_swim_enabled }}"
+  register: edge_same_ip_repair_result
+  failed_when: false
+  no_log: true
+
+- name: Require a validated recovery snapshot
+  ansible.builtin.assert:
+    that: edge_same_ip_repair_result.snapshot_dir is defined
+    fail_msg: "{{ edge_same_ip_repair_result.repair_error | default('Snapshot recovery failed.') }}"
+    quiet: true
+
+- name: Acquire exclusive recovery snapshot lock
+  ansible.builtin.command:
+    argv:
+      - mkdir
+      - '-m'
+      - '0700'
+      - "{{ edge_same_ip_repair_result.snapshot_dir }}/.lock"
+  register: edge_same_ip_recovery_lock
+  changed_when: edge_same_ip_recovery_lock.rc == 0
+
+- name: Use the recovery snapshot for all remaining restore work
+  ansible.builtin.set_fact:
+    edge_same_ip_snapshot_root: "{{ edge_same_ip_repair_result.snapshot_dir }}"
+    edge_same_ip_corrections_by_batch: "{{ edge_same_ip_repair_result.targets }}"
+
+- name: Report the snapshot used for this recovery
+  ansible.builtin.debug:
+    msg: "Restoring from {{ edge_same_ip_snapshot_root }}"
