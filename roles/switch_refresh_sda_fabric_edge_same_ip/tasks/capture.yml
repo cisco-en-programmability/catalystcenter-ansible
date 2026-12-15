@@ -1,0 +1,319 @@
+---
+# Capture every workflow payload before publishing the first durable checkpoint.
+# This file is never called once a manifest exists, including after a failure.
+- name: Select capture components for the onboarding method
+  ansible.builtin.set_fact:
+    edge_same_ip_capture_components: >-
+      {{ ['inventory', 'provision', 'fabric', 'cleanup', 'restore'] +
+         (['lan_automation'] if edge_same_ip_plan.onboarding_method == 'lan_automation'
+          and not edge_same_ip_plan.legacy_input else []) }}
+    edge_same_ip_captured_lan: []
+  no_log: true
+
+- name: Inspect unpublished generator file paths
+  ansible.builtin.stat:
+    path: "{{ edge_same_ip_batch_dir }}/{{ edge_same_ip_capture_component }}.yml"
+    follow: false
+  loop: "{{ edge_same_ip_capture_components }}"
+  loop_control:
+    loop_var: edge_same_ip_capture_component
+  register: edge_same_ip_capture_path_stats
+  no_log: true
+
+- name: Require regular files for any unpublished generator outputs
+  ansible.builtin.assert:
+    that:
+      - >-
+        not edge_same_ip_capture_path.stat.exists or
+        (edge_same_ip_capture_path.stat.isreg | default(false))
+      - not (edge_same_ip_capture_path.stat.islnk | default(false))
+    fail_msg: Refusing to replace a generator output that is not a regular file.
+  loop: "{{ edge_same_ip_capture_path_stats.results }}"
+  loop_control:
+    loop_var: edge_same_ip_capture_path
+  no_log: true
+
+- name: Remove unpublished outputs from an interrupted capture
+  ansible.builtin.file:
+    path: "{{ edge_same_ip_batch_dir }}/{{ edge_same_ip_capture_component }}.yml"
+    state: absent
+  loop: "{{ edge_same_ip_capture_components }}"
+  loop_control:
+    loop_var: edge_same_ip_capture_component
+  no_log: true
+
+- name: Save supplied LAN automation configuration without querying session history
+  ansible.builtin.copy:
+    dest: "{{ edge_same_ip_batch_dir }}/lan_automation.yml"
+    content: "{{ {'config': edge_same_ip_plan.lan_config} | to_nice_yaml }}"
+    mode: '0600'
+    unsafe_writes: false
+  when:
+    - edge_same_ip_plan.onboarding_method == 'lan_automation'
+    - not edge_same_ip_plan.legacy_input
+    - edge_same_ip_plan.lan_config is defined
+  no_log: true
+
+- name: Capture LAN automation configuration when no override was supplied
+  when:
+    - edge_same_ip_plan.onboarding_method == 'lan_automation'
+    - not edge_same_ip_plan.legacy_input
+    - edge_same_ip_plan.lan_config is not defined
+  block:
+    - name: Capture LAN automation configuration through the generator role
+      ansible.builtin.include_role:
+        name: cisco.catalystcenter.lan_automation_config_generator
+        public: false
+        apply:
+          no_log: true
+      vars:
+        catalystcenter_debug: false
+        catalystcenter_log: false
+        lan_automation_config_generator_config:
+          site_name_hierarchy: "{{ edge_same_ip_plan.site }}"
+          ip_address_list: "{{ edge_same_ip_plan.ips }}"
+        lan_automation_config_generator_file_path: "{{ edge_same_ip_batch_dir }}/lan_automation.yml"
+        lan_automation_config_generator_file_mode: overwrite
+        # IS-IS passwords are supplied only during restore, never captured to disk.
+        lan_automation_config_generator_isis_domain_pwd: null
+  rescue:
+    - name: Explain why LAN automation capture cannot proceed
+      ansible.builtin.fail:
+        msg: >-
+          {{ 'No matching stopped LAN automation history was found'
+             if 'No stopped LAN automation session' in (ansible_failed_result.msg | default(''))
+             else 'Unable to generate LAN automation configuration; check controller access and session status' }}
+          for batch {{ edge_same_ip_plan.name }} ({{ edge_same_ip_plan.ips | join(', ') }}).
+          Automatic capture requires matching history for each old device's current serial and site.
+          Provide new_devices.lan_automation_config or select onboarding_method: discovery
+          when no matching history exists. No old devices were removed.
+
+- name: Capture inventory configuration for the entire batch
+  cisco.catalystcenter.inventory_playbook_config_generator:
+    state: gathered
+    file_path: "{{ edge_same_ip_batch_dir }}/inventory.yml"
+    file_mode: overwrite
+    config: "{{ edge_same_ip_plan.generator_configs.inventory }}"
+  no_log: true
+
+- name: Capture wired provisioning configuration for the entire batch
+  cisco.catalystcenter.provision_playbook_config_generator:
+    state: gathered
+    file_path: "{{ edge_same_ip_batch_dir }}/provision.yml"
+    file_mode: overwrite
+    config: "{{ edge_same_ip_plan.generator_configs.provision }}"
+  no_log: true
+
+- name: Capture fabric membership configuration for the entire batch
+  cisco.catalystcenter.sda_fabric_devices_playbook_config_generator:
+    state: gathered
+    file_path: "{{ edge_same_ip_batch_dir }}/fabric.yml"
+    file_mode: overwrite
+    config: "{{ edge_same_ip_plan.generator_configs.fabric }}"
+  no_log: true
+
+- name: Capture original host-port configuration for old-device cleanup
+  cisco.catalystcenter.sda_host_port_onboarding_playbook_config_generator:
+    state: gathered
+    file_path: "{{ edge_same_ip_batch_dir }}/cleanup.yml"
+    file_mode: overwrite
+    config: "{{ edge_same_ip_plan.generator_configs.cleanup }}"
+  register: edge_same_ip_cleanup_export
+  no_log: true
+
+- name: Validate source host-port coverage before generating migration configuration
+  when: not edge_same_ip_plan.allow_empty_host_port_config
+  block:
+    - name: Inspect the original host-port export before reading it
+      ansible.builtin.stat:
+        path: "{{ edge_same_ip_batch_dir }}/cleanup.yml"
+        follow: false
+        get_checksum: false
+        get_mime: false
+      register: edge_same_ip_cleanup_stat
+      no_log: true
+
+    - name: Require a regular host-port export when the generator creates a file
+      ansible.builtin.assert:
+        that:
+          - edge_same_ip_cleanup_stat.stat.isreg | default(false)
+          - not (edge_same_ip_cleanup_stat.stat.islnk | default(false))
+        fail_msg: "Host-port capture produced a nonregular cleanup.yml for batch {{ edge_same_ip_plan.name }}."
+        quiet: true
+      when: edge_same_ip_cleanup_stat.stat.exists
+
+    - name: Require a successful empty host-port export result when the file is absent
+      ansible.builtin.assert:
+        that:
+          - edge_same_ip_cleanup_export.status | default('') == 'ok'
+          - not (edge_same_ip_cleanup_export.changed | default(false))
+          - (edge_same_ip_cleanup_export.response | default(none)) is mapping
+          - edge_same_ip_cleanup_export.response.components_attempted | default(-1) == 2
+          - edge_same_ip_cleanup_export.response.components_processed | default(-1) == 0
+          - edge_same_ip_cleanup_export.response.components_skipped | default(-1) == 0
+          - edge_same_ip_cleanup_export.response.file_path is not defined
+        fail_msg: >-
+          Host-port capture did not create cleanup.yml for batch {{ edge_same_ip_plan.name }}.
+          Check the host-port export and snapshot directory.
+        quiet: true
+      when: not edge_same_ip_cleanup_stat.stat.exists
+
+    - name: Protect and read the original host-port export
+      when: edge_same_ip_cleanup_stat.stat.exists
+      no_log: true
+      block:
+        - name: Protect the cleanup export before reading it
+          ansible.builtin.file:
+            path: "{{ edge_same_ip_batch_dir }}/cleanup.yml"
+            state: file
+            mode: '0600'
+
+        - name: Read the original host-port export
+          ansible.builtin.slurp:
+            src: "{{ edge_same_ip_batch_dir }}/cleanup.yml"
+          register: edge_same_ip_cleanup_file
+
+    - name: Identify all source switches with no captured host-port configuration
+      ansible.builtin.set_fact:
+        edge_same_ip_missing_host_port_ips: >-
+          {{ ((edge_same_ip_cleanup_file.content | b64decode | from_yaml).config
+              if edge_same_ip_cleanup_stat.stat.exists else []) |
+             cisco.catalystcenter.edge_same_ip_missing_host_port_ips(edge_same_ip_plan) }}
+      no_log: true
+
+    - name: Require captured host-port configuration for every source switch
+      ansible.builtin.assert:
+        that:
+          - edge_same_ip_missing_host_port_ips | length == 0
+        fail_msg: >-
+          Capture stopped for batch {{ edge_same_ip_plan.name }}. No SDA host-port assignments or port channels
+          were captured for source switches: {{ edge_same_ip_missing_host_port_ips | join(', ') }}.
+          allow_empty_host_port_config is false. If these switches are expected to have no SDA host-port
+          configuration, set allow_empty_host_port_config to true. This run stopped before switch removal.
+        quiet: true
+
+- name: Generate mapped replacement host-port configuration for the entire batch
+  cisco.catalystcenter.sda_host_port_migration_playbook_config_generator:
+    state: gathered
+    file_path: "{{ edge_same_ip_batch_dir }}/restore.yml"
+    file_mode: overwrite
+    config: "{{ edge_same_ip_plan.generator_configs.restore }}"
+  no_log: true
+
+- name: Record explicitly allowed empty host-port captures
+  ansible.builtin.copy:
+    dest: "{{ edge_same_ip_batch_dir }}/{{ edge_same_ip_capture_component }}.yml"
+    content: "config: []\n"
+    force: false
+    mode: "0600"
+  loop:
+    - cleanup
+    - restore
+  loop_control:
+    loop_var: edge_same_ip_capture_component
+  when: edge_same_ip_plan.allow_empty_host_port_config | default(false) | bool
+  no_log: true
+
+- name: Restrict captured configuration file permissions
+  ansible.builtin.file:
+    path: "{{ edge_same_ip_batch_dir }}/{{ edge_same_ip_capture_component }}.yml"
+    state: file
+    mode: "0600"
+  loop: "{{ edge_same_ip_capture_components }}"
+  loop_control:
+    loop_var: edge_same_ip_capture_component
+  no_log: true
+
+- name: Read every fresh configuration capture
+  ansible.builtin.slurp:
+    src: "{{ edge_same_ip_batch_dir }}/{{ edge_same_ip_capture_component }}.yml"
+  loop: "{{ edge_same_ip_capture_components }}"
+  loop_control:
+    loop_var: edge_same_ip_capture_component
+  register: edge_same_ip_capture_files
+  no_log: true
+
+- name: Initialize the batch configuration captures
+  ansible.builtin.set_fact:
+    edge_same_ip_captured_payloads: {}
+  no_log: true
+
+- name: Collect the native workflow configuration from each fresh capture
+  ansible.builtin.set_fact:
+    edge_same_ip_captured_payloads: >-
+      {{
+        edge_same_ip_captured_payloads |
+        combine({
+          edge_same_ip_capture_file.edge_same_ip_capture_component:
+            (edge_same_ip_capture_file.content | b64decode | from_yaml).config
+        })
+      }}
+  loop: "{{ edge_same_ip_capture_files.results }}"
+  loop_control:
+    loop_var: edge_same_ip_capture_file
+  when: edge_same_ip_capture_file.edge_same_ip_capture_component != 'lan_automation'
+  no_log: true
+
+- name: Read generated LAN automation configuration
+  ansible.builtin.slurp:
+    src: "{{ edge_same_ip_batch_dir }}/lan_automation.yml"
+  register: edge_same_ip_lan_capture_file
+  when: "'lan_automation' in edge_same_ip_capture_components"
+  no_log: true
+
+- name: Load the generated LAN automation input
+  ansible.builtin.set_fact:
+    edge_same_ip_captured_lan: "{{ (edge_same_ip_lan_capture_file.content | b64decode | from_yaml).config }}"
+  when: "'lan_automation' in edge_same_ip_capture_components"
+  no_log: true
+
+- name: Validate all captures and construct the immutable batch snapshot
+  ansible.builtin.set_fact:
+    edge_same_ip_manifest: >-
+      {{
+        edge_same_ip_plan |
+        cisco.catalystcenter.edge_same_ip_snapshot(
+          edge_same_ip_capture_records_by_batch[edge_same_ip_plan.name],
+          edge_same_ip_captured_payloads,
+          edge_same_ip_controller,
+          edge_same_ip_fabric_id,
+          edge_same_ip_captured_lan
+        )
+      }}
+  no_log: true
+
+- name: Recheck old switch identities after all configuration captures
+  ansible.builtin.include_tasks: refresh_inventory.yml
+
+- name: Require every captured old device to remain unchanged before publishing
+  ansible.builtin.assert:
+    that:
+      - >-
+        (
+          edge_same_ip_live_records |
+          cisco.catalystcenter.edge_same_ip_identity_guard(edge_same_ip_manifest, 'old') |
+          sort
+        ) == edge_same_ip_plan.ips | sort
+    fail_msg: Old switch identities changed during capture; no configuration was removed.
+  no_log: true
+
+- name: Confirm captured old switch fabric membership before publishing
+  ansible.builtin.include_tasks: validate_fabric.yml
+  vars:
+    edge_same_ip_fabric_expected: present
+    edge_same_ip_fabric_ips: "{{ edge_same_ip_plan.ips }}"
+
+- name: Publish the validated snapshot before any old-device mutation
+  ansible.builtin.include_tasks: persist.yml
+
+- name: Save the validated LAN configuration with replacement serials
+  ansible.builtin.copy:
+    dest: "{{ edge_same_ip_batch_dir }}/lan_automation.yml"
+    content: "{{ {'config': edge_same_ip_manifest.onboarding.config} | to_nice_yaml }}"
+    mode: '0600'
+    unsafe_writes: false
+  when:
+    - edge_same_ip_manifest.schema_version >= 3
+    - not edge_same_ip_plan.legacy_input
+    - edge_same_ip_plan.onboarding_method == 'lan_automation'
+  no_log: true

@@ -8,8 +8,8 @@
 
 Why this file exists
 --------------------
-Each plugins/action/*.py defers its ansible-core imports and its class body into
-_build_action_module(), and exposes the class through a PEP 562 module-level
+Generated action plugins defer their ansible-core imports and class bodies into
+_build_action_module(), exposing each class through a PEP 562 module-level
 __getattr__:
 
     def _build_action_module():
@@ -60,10 +60,11 @@ try:
 except ImportError:
     ANSIBLE_UTILS_IS_INSTALLED = False
 else:
-    # Mirrors the guard every action plugin performs in ActionModule.__init__.
+    # Mirrors the guard in generated ActionModule constructors.
     ANSIBLE_UTILS_IS_INSTALLED = AnsibleArgSpecValidator is not None
 
 PACKAGE = "ansible_collections.cisco.catalystcenter.plugins.action."
+SNAPSHOT_REPAIR_ACTION = "switch_refresh_sda_fabric_edge_same_ip_repair"
 ACTION_DIR = os.path.abspath(
     os.path.join(os.path.dirname(__file__), "..", "..", "..", "..", "plugins", "action")
 )
@@ -122,14 +123,12 @@ class TestActionPluginsLoadable(unittest.TestCase):
         )
 
     def test_action_module_closure_resolves_to_itself(self):
-        # Every plugin calls super(ActionModule, self), which under the lazy
-        # template reads ActionModule from the closure of _build_action_module()
-        # instead of from module globals. Assert the closure cell holds the very
-        # class the action loader will use. Building the class only fills that
-        # cell; nothing here reads it, so it is asserted directly.
-        names = self._names()
+        # The generated plugins call super(ActionModule, self) using the class
+        # held by the closure of _build_action_module(). Verify that the loader
+        # and closure refer to the same class for each generated plugin.
+        names = [name for name in self._names() if name != SNAPSHOT_REPAIR_ACTION]
         failures = []
-        checked = 0
+        checked = set()
         for name in names:
             action_module = load_action_module(name)
             for method_name in ("__init__", "run"):
@@ -139,7 +138,7 @@ class TestActionPluginsLoadable(unittest.TestCase):
                 free_vars = method.__code__.co_freevars
                 if "ActionModule" not in free_vars:
                     continue
-                checked += 1
+                checked.add(name)
                 cell = method.__closure__[free_vars.index("ActionModule")]
                 try:
                     if cell.cell_contents is not action_module:
@@ -153,11 +152,10 @@ class TestActionPluginsLoadable(unittest.TestCase):
                         % (name, method_name)
                     )
         self.assertEqual(failures, [], "\n  ".join(failures))
-        self.assertGreaterEqual(
+        self.assertEqual(
             checked,
-            len(names),
-            "expected at least one ActionModule closure cell per action plugin; "
-            "checked %d cell(s) for %d plugin(s)" % (checked, len(names)),
+            set(names),
+            "expected at least one ActionModule closure cell per generated action plugin",
         )
 
     def test_every_action_plugin_can_be_instantiated(self):
@@ -166,16 +164,15 @@ class TestActionPluginsLoadable(unittest.TestCase):
         # attributes live. Instantiate with mocks to cover them.
         #
         # Without ansible.utils installed the guard raises before super() is
-        # reached, so only the guard is asserted in that case. Installing
-        # ansible.utils in the unit-test environment upgrades this to full
-        # coverage of the _supports_* attributes.
+        # reached for generated plugins. The controller-local snapshot repair
+        # action uses the base constructor and works without ansible.utils.
         names = self._names()
         failures = []
         for name in names:
             args = [MagicMock() for i in range(ACTION_BASE_INIT_ARGS)]
             try:
                 action_module = load_action_module(name)
-                if ANSIBLE_UTILS_IS_INSTALLED:
+                if name == SNAPSHOT_REPAIR_ACTION or ANSIBLE_UTILS_IS_INSTALLED:
                     instance = action_module(*args)
                     if instance._supports_async is not False:
                         raise AssertionError(
@@ -187,7 +184,7 @@ class TestActionPluginsLoadable(unittest.TestCase):
                             "_supports_check_mode is %r, expected a bool"
                             % (instance._supports_check_mode,)
                         )
-                    if instance._result is not None:
+                    if name != SNAPSHOT_REPAIR_ACTION and instance._result is not None:
                         raise AssertionError(
                             "_result is %r, expected None" % (instance._result,)
                         )

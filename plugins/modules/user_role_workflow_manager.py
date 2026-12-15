@@ -1185,12 +1185,19 @@ response_13:
 """
 
 import re
+
+from ansible.module_utils.basic import AnsibleModule
+
+try:
+    from requests.exceptions import Timeout as RequestsTimeout
+except ImportError:
+    RequestsTimeout = TimeoutError
+
 from ansible_collections.cisco.catalystcenter.plugins.module_utils.catalystcenter import (
     CatalystCenterBase,
     validate_list_of_dicts,
     validate_list,
 )
-from ansible.module_utils.basic import AnsibleModule
 
 
 class UserandRole(CatalystCenterBase):
@@ -3946,40 +3953,53 @@ class UserandRole(CatalystCenterBase):
         return update_needed, update_user_params
 
     def update_user(self, user_params):
-        """
-        Update a user in Cisco Catalyst Center with the provided parameters.
-        Parameters:
-            - self (object): An instance of a class used for interacting with Cisco Catalyst Center.
-            - user_params (dict): A dictionary containing user information.
+        """Update a user in Cisco Catalyst Center.
+
+        Args:
+            user_params (dict): Parameters to send to update_user_api.
+
         Returns:
-            - response (dict): The API response from the "update_user" function.
-        Description:
-            - This method sends a request to update a user in Cisco Catalyst Center using the provided
-            - user parameters. It logs the response and returns it.
+            The API response or a dictionary with a sanitized error_message.
         """
+        username = user_params.get("username")
+        self.log("Calling update_user_api to update user '{0}'.".format(username), "DEBUG")
         try:
-            self.log("Updating user with parameters: {0}".format(user_params), "DEBUG")
             response = self.catalystcenter._exec(
                 family="user_and_roles",
                 function="update_user_api",
                 op_modifies=True,
                 params=user_params,
             )
-            self.log(
-                "Received API response from update_user: {0}".format(str(response)),
-                "DEBUG",
-            )
-            self.updated_user.append(user_params.get("username"))
-            return response
+        except Exception as error:
+            current_error = error
+            fallback_error = error
+            detail = None
+            # Both the SDK and _exec() can wrap the original transport error.
+            for _depth in range(5):
+                status_code = getattr(current_error, "status_code", None)
+                if isinstance(status_code, int) and 100 <= status_code <= 599:
+                    detail = "The API returned HTTP {0:d}.".format(status_code)
+                    break
+                if isinstance(current_error, (RequestsTimeout, TimeoutError)):
+                    detail = "The request timed out."
+                    break
+                if fallback_error.__class__ is Exception:
+                    fallback_error = current_error
+                current_error = current_error.__cause__ or current_error.__context__
+                if current_error is None:
+                    break
 
-        except Exception as e:
-            self.log("Unexpected error occurred: {0}".format(str(e)), "ERROR")
-            error_message = (
-                "Invalid email format for email '{0}' under username '{1}'".format(
-                    user_params.get("email"), user_params.get("username")
-                )
+            if detail is None:
+                detail = "Unexpected error ({0}).".format(type(fallback_error).__name__)
+
+            error_message = "Failed to update user '{0}' in Catalyst Center. {1}".format(
+                username, detail
             )
             return {"error_message": error_message}
+
+        self.log("Received a response from update_user_api for user '{0}'.".format(username), "DEBUG")
+        self.updated_user.append(username)
+        return response
 
     def update_role(self, role_params):
         """
