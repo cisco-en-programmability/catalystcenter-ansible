@@ -97,7 +97,7 @@ def _build_action_module():
 
             response = catalystcenter.exec(
                 family="network_settings",
-                function="assign_device_credential_to_site",
+                function="assign_device_credential_to_site_v2",
                 op_modifies=True,
                 params=self.get_object(self._task.args),
             )

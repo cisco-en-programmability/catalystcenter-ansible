@@ -89,7 +89,7 @@ def _build_action_module():
 
             response = catalystcenter.exec(
                 family="network_settings",
-                function="get_network",
+                function="get_network_v2",
                 params=self.get_object(self._task.args),
             )
             self._result.update(

@@ -95,7 +95,7 @@ def _build_action_module():
 
             response = catalystcenter.exec(
                 family="application_policy",
-                function="get_application_sets",
+                function="get_application_sets_v2",
                 params=self.get_object(self._task.args),
             )
             self._result.update(

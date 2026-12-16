@@ -205,19 +205,32 @@ class CatalystCenterSDK(object):
     def __init__(self, params, user_agent=None):
         self.result = dict(changed=False, result="")
         self.validate_response_schema = params.get("validate_response_schema")
+        self.connection_error = None
         if CATALYST_SDK_IS_INSTALLED:
-            self.api = api.CatalystCenterAPI(
-                username=params.get("catalystcenter_username"),
-                password=params.get("catalystcenter_password"),
-                base_url="https://{catalystcenter_host}:{catalystcenter_port}".format(
-                    catalystcenter_host=params.get("catalystcenter_host"),
-                    catalystcenter_port=params.get("catalystcenter_port"),
-                ),
-                version=params.get("catalystcenter_version"),
-                verify=params.get("catalystcenter_verify"),
-                debug=params.get("catalystcenter_debug"),
-                user_agent=user_agent or COLLECTION_USER_AGENT,
-            )
+            try:
+                self.api = api.CatalystCenterAPI(
+                    username=params.get("catalystcenter_username"),
+                    password=params.get("catalystcenter_password"),
+                    base_url="https://{catalystcenter_host}:{catalystcenter_port}".format(
+                        catalystcenter_host=params.get("catalystcenter_host"),
+                        catalystcenter_port=params.get("catalystcenter_port"),
+                    ),
+                    version=params.get("catalystcenter_version"),
+                    verify=params.get("catalystcenter_verify"),
+                    debug=params.get("catalystcenter_debug"),
+                    user_agent=user_agent or COLLECTION_USER_AGENT,
+                )
+            except Exception as e:
+                self.connection_error = dict(
+                    changed=False,
+                    failed=True,
+                    status=getattr(e, "status_code", None),
+                    msg=(
+                        "An error occurred when connecting to Cisco Catalyst Center."
+                        " The error was: {error}"
+                    ).format(error=to_native(e)),
+                )
+                return
             if params.get("catalystcenter_debug") and LOGGING_IN_STANDARD:
                 logging.getLogger("catalystcentersdk").addHandler(
                     logging.StreamHandler()
@@ -280,6 +293,8 @@ class CatalystCenterSDK(object):
         return os.path.basename(file_path)
 
     def exec(self, family, function, params=None, op_modifies=False, **kwargs):
+        if self.connection_error:
+            return None
         try:
             family = getattr(self.api, family)
             func = getattr(family, function)
@@ -340,7 +355,7 @@ class CatalystCenterSDK(object):
         return self.result
 
     def exit_json(self):
-        return self.result
+        return self.connection_error or self.result
 
     def verify_array(self, verify_interface, **kwargs):
         if verify_interface is None:

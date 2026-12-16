@@ -97,7 +97,7 @@ def _build_action_module():
 
             response = catalystcenter.exec(
                 family="sites",
-                function="get_site",
+                function="get_site_v2",
                 params=self.get_object(self._task.args),
             )
             self._result.update(

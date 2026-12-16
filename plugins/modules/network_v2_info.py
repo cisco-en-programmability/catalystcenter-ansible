@@ -32,7 +32,7 @@ seealso:
     link: https://developer.cisco.com/docs/dna-center/#!get-network
 notes:
   - SDK Method used are
-    network_settings.NetworkSettings.get_network,
+    network_settings.NetworkSettings.get_network_v2,
   - Paths used are
     get /dna/intent/api/v2/network,
 """

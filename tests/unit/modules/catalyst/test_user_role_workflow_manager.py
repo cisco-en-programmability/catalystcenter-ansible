@@ -18,8 +18,13 @@ from __future__ import absolute_import, division, print_function
 
 __metaclass__ = type
 
-from unittest.mock import patch
+from unittest.mock import ANY, Mock, patch
 
+from catalystcentersdk.exceptions import ApiError, catalystcentersdkException
+from requests import Response
+from requests.exceptions import ReadTimeout
+
+from ansible_collections.cisco.catalystcenter.plugins.module_utils import catalystcenter
 from ansible_collections.cisco.catalystcenter.plugins.modules import (
     user_role_workflow_manager,
 )
@@ -1362,3 +1367,76 @@ numbers, periods, underscores, and hyphens.",
         ]
         result = self.execute_module(changed=False, failed=True)
         self.assertIn("role", result.get("msg", "").lower())
+
+
+class TestUserUpdateFailures(TestCatalystModule):
+    module = user_role_workflow_manager
+
+    def assert_update_failure(self, update_side_effect, expected_detail):
+        api = Mock()
+        user_and_roles = api.user_and_roles
+        user_and_roles.get_users_api.return_value = {
+            "response": {
+                "users": [
+                    {
+                        "userId": "user-id",
+                        "username": "testuser",
+                        "firstName": "Oldname",
+                        "lastName": "Smith",
+                        "email": "testuser@example.com",
+                        "roleList": ["role-id"],
+                    }
+                ]
+            }
+        }
+        user_and_roles.get_roles_api.return_value = {
+            "response": {"roles": [{"name": "observer-role", "roleId": "role-id"}]}
+        }
+        user_and_roles.update_user_api.side_effect = update_side_effect
+        set_module_args(
+            dict(
+                catalystcenter_host="192.0.2.10",
+                catalystcenter_username="automation",
+                catalystcenter_password="<password>",
+                catalystcenter_version="2.3.7.9",
+                config={"user_details": [{"username": "testuser", "first_name": "Newname"}]},
+            )
+        )
+
+        with patch.object(catalystcenter.api, "CatalystCenterAPI", return_value=api), patch.object(
+            self.module.UserandRole, "log", autospec=True
+        ) as log:
+            result = self.failed()
+
+        user_and_roles.update_user_api.assert_called_once()
+        update_params = user_and_roles.update_user_api.call_args.kwargs
+        self.assertEqual(update_params["firstName"], "Newname")
+        self.assertEqual(update_params["email"], "testuser@example.com")
+        self.assertFalse(result.get("changed", False))
+        expected_msg = "Failed to update user 'testuser' in Catalyst Center. " + expected_detail
+        self.assertEqual(result["msg"], expected_msg)
+        self.assertNotIn("<token>", str(result))
+        log.assert_any_call(ANY, expected_msg, "ERROR")
+        self.assertNotIn("<token>", str(log.call_args_list))
+
+    def test_update_user_http_403(self):
+        response = Response()
+        response.status_code = 403
+        response.headers["Content-Type"] = "application/json"
+        response._content = b'{"message": "Permission denied for Bearer <token>"}'
+        self.assert_update_failure(ApiError(response), "The API returned HTTP 403.")
+
+    def test_update_user_timeout(self):
+        self.assert_update_failure(
+            ReadTimeout("Read timed out with Authorization: Bearer <token>"),
+            "The request timed out.",
+        )
+
+    def test_update_user_sdk_wrapped_timeout(self):
+        def raise_sdk_timeout(**kwargs):
+            try:
+                raise ReadTimeout("Read timed out with Authorization: Bearer <token>")
+            except ReadTimeout as error:
+                raise catalystcentersdkException("Socket error {0}".format(error))
+
+        self.assert_update_failure(raise_sdk_timeout, "The request timed out.")

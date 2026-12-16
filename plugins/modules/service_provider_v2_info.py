@@ -28,7 +28,7 @@ seealso:
     link: https://developer.cisco.com/docs/dna-center/#!get-service-provider-details
 notes:
   - SDK Method used are
-    network_settings.NetworkSettings.get_service_provider_details,
+    network_settings.NetworkSettings.get_service_provider_details_v2,
   - Paths used are
     get /dna/intent/api/v2/service-provider,
 """

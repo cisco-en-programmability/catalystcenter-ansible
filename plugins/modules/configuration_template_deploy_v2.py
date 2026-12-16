@@ -66,7 +66,7 @@ seealso:
     link: https://developer.cisco.com/docs/dna-center/#!deploy-template
 notes:
   - SDK Method used are
-    configuration_templates.ConfigurationTemplates.deploy_template,
+    configuration_templates.ConfigurationTemplates.deploy_template_v2,
   - Paths used are
     post /dna/intent/api/v2/template-programmer/template/deploy,
 """

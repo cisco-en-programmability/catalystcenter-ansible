@@ -28,7 +28,7 @@ seealso:
     link: https://developer.cisco.com/docs/dna-center/#!get-device-enrichment-details
 notes:
   - SDK Method used are
-    devices.Devices.get_device_enrichment_details,
+    devices.Devices.get_device_enrichment_details_v2,
   - Paths used are
     get /dna/intent/api/v2/device-enrichment-details,
 """

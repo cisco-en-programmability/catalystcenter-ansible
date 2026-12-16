@@ -129,7 +129,7 @@ seealso:
     link: https://developer.cisco.com/docs/dna-center/#!l-an-automation-start
 notes:
   - SDK Method used are
-    lan_automation.LanAutomation.lan_automation_start,
+    lan_automation.LanAutomation.lan_automation_start_v2,
   - Paths used are
     post /dna/intent/api/v2/lan-automation,
 """
