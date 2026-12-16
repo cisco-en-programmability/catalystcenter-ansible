@@ -1,0 +1,2271 @@
+
+.. Document meta
+
+:orphan:
+
+.. |antsibull-internal-nbsp| unicode:: 0xA0
+    :trim:
+
+.. role:: ansible-attribute-support-label
+.. role:: ansible-attribute-support-property
+.. role:: ansible-attribute-support-full
+.. role:: ansible-attribute-support-partial
+.. role:: ansible-attribute-support-none
+.. role:: ansible-attribute-support-na
+.. role:: ansible-option-type
+.. role:: ansible-option-elements
+.. role:: ansible-option-required
+.. role:: ansible-option-versionadded
+.. role:: ansible-option-aliases
+.. role:: ansible-option-choices
+.. role:: ansible-option-choices-default-mark
+.. role:: ansible-option-default-bold
+.. role:: ansible-option-configuration
+.. role:: ansible-option-returned-bold
+.. role:: ansible-option-sample-bold
+
+.. Anchors
+
+.. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module:
+
+.. Anchors: short name for ansible.builtin
+
+.. Anchors: aliases
+
+
+
+.. Title
+
+cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator module -- Generate a ready-to-run deploy config for a non-fabric switch refresh.
++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+.. Collection note
+
+.. note::
+    This module is part of the `cisco.catalystcenter collection <https://galaxy.ansible.com/cisco/catalystcenter>`_ (version 2.16.0).
+
+    To install it, use: :code:`ansible-galaxy collection install cisco.catalystcenter`.
+    You need further requirements to be able to use this module,
+    see :ref:`Requirements <ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module_requirements>` for details.
+
+    To use it in a playbook, specify: :code:`cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator`.
+
+.. version_added
+
+.. rst-class:: ansible-version-added
+
+New in cisco.catalystcenter 6.44.0
+
+.. contents::
+   :local:
+   :depth: 1
+
+.. Deprecated
+
+
+Synopsis
+--------
+
+.. Description
+
+- Generates a deploy config - the \ :literal:`config`\  input for the \ :ref:`cisco.catalystcenter.switch\_refresh\_non\_fabric\_workflow\_manager <ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_workflow_manager_module>`\  module - that migrates the configuration intent of a legacy non-fabric switch onto a replacement Cisco Catalyst 9000 switch.
+- This module is read-only against the network. It reads from Cisco Catalyst Center and from the SOURCE (legacy) switch only, and never pushes configuration to any device. It writes the deploy config to a local YAML file (plus a read-only backup copy); the operator then runs \ :literal:`switch\_refresh\_non\_fabric\_workflow\_manager`\  to apply that config to the replacement switch.
+- The templates to reapply are discovered automatically from Cisco Catalyst Center, which reports every template it has actually deployed on the source switch - both templates pushed through a network profile and templates deployed directly (Day-N) - together with the exact CLI it rendered and pushed for each, with every parameter value already resolved.
+- Each deployed template is recreated for the replacement from that realized configuration. Interface names are renamed to the replacement's interfaces (per \ :literal:`interface\_mappings`\ ), and unwanted lines are removed (per \ :literal:`exclude\_commands`\ ). It is written as a \ :literal:`configuration\_templates`\  entry (project \ :literal:`switch\_refresh\_non\_fabric\_project`\ , template \ :literal:`\<name\>\_refresh`\ ) paired with a \ :literal:`deploy\_template`\  entry that pushes it to the replacement by serial number. Because the content is already-resolved configuration, these entries carry no parameter values to fill.
+- A deployed template is recreated only when its most recent deploy succeeded (status \ :literal:`SUCCESS`\ ). One that Cisco Catalyst Center reports without a realized configuration, or whose most recent deploy is any other status (for example failed, still in progress, or partially applied), is left out rather than recreated from unverified data.
+- A template added with \ :literal:`include\_templates`\  is an operator add-on. It is deployed by reference, so it is added directly even when the same template is already deployed on the source switch - a \ :literal:`deploy\_template`\  entry names the original project and template and lists every parameter the template declares, with empty values, for the operator to review before deploying. An add-on that targets a different product family than the switch (for example a wireless template) is not applicable and is skipped. The module never guesses a value, and it does not pre-classify which parameters are required. Whether a value is actually required is validated at deploy time by the \ :literal:`switch\_refresh\_non\_fabric\_workflow\_manager`\  module, which renders the template through Catalyst Center's preview. Leave system variables (such as \ :literal:`$\_\_ntpserver`\ ) blank - Catalyst Center resolves them during deployment and ignores any supplied value.
+- Use \ :literal:`exclude\_templates`\  to leave templates out of the deploy config, and \ :literal:`include\_templates`\  to add templates directly as add-ons - deployed by reference - for example net-new standard templates, or a template the module left out that the operator decides is needed. When a template is named in both lists, exclusion wins and it is left out.
+- The Ansible task response is a concise summary only. It echoes the source device IP and the replacement serial number, and reports how many templates will be deployed (\ :literal:`templates\_to\_deploy`\ ), how many by-reference template parameters are listed for the operator to review (\ :literal:`template\_parameters\_to\_fill`\ ), how many templates were excluded (\ :literal:`templates\_excluded`\ ), and the paths of the generated deploy config and its backup. Any \ :literal:`include\_templates`\  entries that could not be found are noted in the response \ :literal:`message`\ .
+- The module is idempotent. Re-running it with unchanged Catalyst Center state rewrites nothing and reports \ :literal:`changed=false`\  with a "Config already up to date" message; a run that writes or updates a file reports \ :literal:`changed=true`\  with a "Config generated" message.
+- A read-only backup of the deploy config is always written to a separate YAML file alongside it. The backup is a pristine copy of the generated deploy config. If the working deploy config is later disturbed - edited by mistake, truncated or lost - copy the backup over it and continue, with no need to regenerate from Catalyst Center.
+- The destination (replacement) switch is identified by serial number rather than by IP address, because the replacement is often not yet onboarded (so it has no management IP) and any DHCP-assigned address can change between runs, whereas the serial number is stable. The serial number targets the replacement in every \ :literal:`deploy\_template`\  entry and is echoed in the module response.
+
+
+.. Aliases
+
+
+.. Requirements
+
+.. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module_requirements:
+
+Requirements
+------------
+The below requirements are needed on the host that executes this module.
+
+- catalystcentersdk \>= 3.1.6.0.2
+- python \>= 3.12
+
+
+
+
+
+
+.. Options
+
+Parameters
+----------
+
+.. rst-class:: ansible-option-table
+
+.. list-table::
+  :width: 100%
+  :widths: auto
+  :header-rows: 1
+
+  * - Parameter
+    - Comments
+
+  * - .. raw:: html
+
+        <div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-backup_file_path"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-backup_file_path:
+
+      .. rst-class:: ansible-option-title
+
+      **backup_file_path**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-backup_file_path" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`string`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-cell">
+
+      Path of the YAML file where the read-only backup of the deploy config is written.
+
+      The backup is always written; this option only controls where it is placed. It is a pristine copy of the generated deploy config, kept as a clean fallback - if the working deploy config is disturbed (edited by mistake, truncated or lost), copy this file over it and continue, with no need to regenerate from Catalyst Center.
+
+      Treat the backup as read-only; unlike the deploy config it is not meant to be hand-edited.
+
+      If not provided, the file is written to the current working directory using the default name \ :literal:`\<source\_device\_ip\>\_refresh\_backup.yml`\ , for example \ :literal:`204.1.1.25\_refresh\_backup.yml`\ .
+
+      Any missing parent directories in the path are created.
+
+
+      .. raw:: html
+
+        </div>
+
+  * - .. raw:: html
+
+        <div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-catalystcenter_api_task_timeout"></div>
+        <div class="ansibleOptionAnchor" id="parameter-dnac_api_task_timeout"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-catalystcenter_api_task_timeout:
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-dnac_api_task_timeout:
+
+      .. rst-class:: ansible-option-title
+
+      **catalystcenter_api_task_timeout**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-catalystcenter_api_task_timeout" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-aliases:`aliases: dnac_api_task_timeout`
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`integer`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-cell">
+
+      Defines the timeout in seconds for API calls to retrieve task details. If the task details are not received within this period, the process will end, and a timeout notification will be logged.
+
+
+      .. rst-class:: ansible-option-line
+
+      :ansible-option-default-bold:`Default:` :ansible-option-default:`1200`
+
+      .. raw:: html
+
+        </div>
+
+  * - .. raw:: html
+
+        <div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-catalystcenter_debug"></div>
+        <div class="ansibleOptionAnchor" id="parameter-dnac_debug"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-catalystcenter_debug:
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-dnac_debug:
+
+      .. rst-class:: ansible-option-title
+
+      **catalystcenter_debug**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-catalystcenter_debug" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-aliases:`aliases: dnac_debug`
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`boolean`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-cell">
+
+      Indicates whether debugging is enabled in the Cisco Catalyst Center SDK.
+
+
+      .. rst-class:: ansible-option-line
+
+      :ansible-option-choices:`Choices:`
+
+      - :ansible-option-choices-entry-default:`false` :ansible-option-choices-default-mark:`← (default)`
+      - :ansible-option-choices-entry:`true`
+
+
+      .. raw:: html
+
+        </div>
+
+  * - .. raw:: html
+
+        <div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-catalystcenter_host"></div>
+        <div class="ansibleOptionAnchor" id="parameter-dnac_host"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-catalystcenter_host:
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-dnac_host:
+
+      .. rst-class:: ansible-option-title
+
+      **catalystcenter_host**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-catalystcenter_host" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-aliases:`aliases: dnac_host`
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`string` / :ansible-option-required:`required`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-cell">
+
+      The hostname of the Cisco Catalyst Center.
+
+
+      .. raw:: html
+
+        </div>
+
+  * - .. raw:: html
+
+        <div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-catalystcenter_log"></div>
+        <div class="ansibleOptionAnchor" id="parameter-dnac_log"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-catalystcenter_log:
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-dnac_log:
+
+      .. rst-class:: ansible-option-title
+
+      **catalystcenter_log**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-catalystcenter_log" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-aliases:`aliases: dnac_log`
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`boolean`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-cell">
+
+      Flag to enable/disable playbook execution logging.
+
+      When true and catalystcenter\_log\_file\_path is provided, - Create the log file at the execution location with the specified name.
+
+      When true and catalystcenter\_log\_file\_path is not provided, - Create the log file at the execution location with the name 'catalystcenter.log'.
+
+      When false, - Logging is disabled.
+
+      If the log file doesn't exist, - It is created in append or write mode based on the "catalystcenter\_log\_append" flag.
+
+      If the log file exists, - It is overwritten or appended based on the "catalystcenter\_log\_append" flag.
+
+
+      .. rst-class:: ansible-option-line
+
+      :ansible-option-choices:`Choices:`
+
+      - :ansible-option-choices-entry-default:`false` :ansible-option-choices-default-mark:`← (default)`
+      - :ansible-option-choices-entry:`true`
+
+
+      .. raw:: html
+
+        </div>
+
+  * - .. raw:: html
+
+        <div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-catalystcenter_log_append"></div>
+        <div class="ansibleOptionAnchor" id="parameter-dnac_log_append"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-catalystcenter_log_append:
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-dnac_log_append:
+
+      .. rst-class:: ansible-option-title
+
+      **catalystcenter_log_append**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-catalystcenter_log_append" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-aliases:`aliases: dnac_log_append`
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`boolean`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-cell">
+
+      Determines the mode of the file. Set to True for 'append' mode. Set to False for 'write' mode.
+
+
+      .. rst-class:: ansible-option-line
+
+      :ansible-option-choices:`Choices:`
+
+      - :ansible-option-choices-entry:`false`
+      - :ansible-option-choices-entry-default:`true` :ansible-option-choices-default-mark:`← (default)`
+
+
+      .. raw:: html
+
+        </div>
+
+  * - .. raw:: html
+
+        <div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-catalystcenter_log_file_path"></div>
+        <div class="ansibleOptionAnchor" id="parameter-dnac_log_file_path"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-catalystcenter_log_file_path:
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-dnac_log_file_path:
+
+      .. rst-class:: ansible-option-title
+
+      **catalystcenter_log_file_path**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-catalystcenter_log_file_path" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-aliases:`aliases: dnac_log_file_path`
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`string`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-cell">
+
+      Governs logging. Logs are recorded if catalystcenter\_log is True.
+
+      If path is not specified, - When 'catalystcenter\_log\_append' is True, 'catalystcenter.log' is generated in the current Ansible directory; logs are appended. - When 'catalystcenter\_log\_append' is False, 'catalystcenter.log' is generated; logs are overwritten.
+
+      If path is specified, - When 'catalystcenter\_log\_append' is True, the file opens in append mode. - When 'catalystcenter\_log\_append' is False, the file opens in write (w) mode. - In shared file scenarios, without append mode, content is overwritten after each module execution. - For a shared log file, set append to False for the 1st module (to overwrite); for subsequent modules, set append to True.
+
+
+      .. rst-class:: ansible-option-line
+
+      :ansible-option-default-bold:`Default:` :ansible-option-default:`"catalystcenter.log"`
+
+      .. raw:: html
+
+        </div>
+
+  * - .. raw:: html
+
+        <div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-catalystcenter_log_level"></div>
+        <div class="ansibleOptionAnchor" id="parameter-dnac_log_level"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-catalystcenter_log_level:
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-dnac_log_level:
+
+      .. rst-class:: ansible-option-title
+
+      **catalystcenter_log_level**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-catalystcenter_log_level" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-aliases:`aliases: dnac_log_level`
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`string`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-cell">
+
+      Sets the threshold for log level. Messages with a level equal to or higher than this will be logged. Levels are listed in order of severity [CRITICAL, ERROR, WARNING, INFO, DEBUG].
+
+      CRITICAL indicates serious errors halting the program. Displays only CRITICAL messages.
+
+      ERROR indicates problems preventing a function. Displays ERROR and CRITICAL messages.
+
+      WARNING indicates potential future issues. Displays WARNING, ERROR, CRITICAL messages.
+
+      INFO tracks normal operation. Displays INFO, WARNING, ERROR, CRITICAL messages.
+
+      DEBUG provides detailed diagnostic info. Displays all log messages.
+
+
+      .. rst-class:: ansible-option-line
+
+      :ansible-option-default-bold:`Default:` :ansible-option-default:`"WARNING"`
+
+      .. raw:: html
+
+        </div>
+
+  * - .. raw:: html
+
+        <div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-catalystcenter_password"></div>
+        <div class="ansibleOptionAnchor" id="parameter-dnac_password"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-catalystcenter_password:
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-dnac_password:
+
+      .. rst-class:: ansible-option-title
+
+      **catalystcenter_password**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-catalystcenter_password" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-aliases:`aliases: dnac_password`
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`string`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-cell">
+
+      The password for authentication at the Cisco Catalyst Center.
+
+
+      .. raw:: html
+
+        </div>
+
+  * - .. raw:: html
+
+        <div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-catalystcenter_port"></div>
+        <div class="ansibleOptionAnchor" id="parameter-dnac_port"></div>
+        <div class="ansibleOptionAnchor" id="parameter-catalystcenter_api_port"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-catalystcenter_api_port:
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-catalystcenter_port:
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-dnac_port:
+
+      .. rst-class:: ansible-option-title
+
+      **catalystcenter_port**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-catalystcenter_port" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-aliases:`aliases: dnac_port, catalystcenter_api_port`
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`string`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-cell">
+
+      Specifies the port number associated with the Cisco Catalyst Center.
+
+
+      .. rst-class:: ansible-option-line
+
+      :ansible-option-default-bold:`Default:` :ansible-option-default:`"443"`
+
+      .. raw:: html
+
+        </div>
+
+  * - .. raw:: html
+
+        <div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-catalystcenter_task_poll_interval"></div>
+        <div class="ansibleOptionAnchor" id="parameter-dnac_task_poll_interval"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-catalystcenter_task_poll_interval:
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-dnac_task_poll_interval:
+
+      .. rst-class:: ansible-option-title
+
+      **catalystcenter_task_poll_interval**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-catalystcenter_task_poll_interval" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-aliases:`aliases: dnac_task_poll_interval`
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`integer`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-cell">
+
+      Specifies the interval in seconds between successive calls to the API to retrieve task details.
+
+
+      .. rst-class:: ansible-option-line
+
+      :ansible-option-default-bold:`Default:` :ansible-option-default:`2`
+
+      .. raw:: html
+
+        </div>
+
+  * - .. raw:: html
+
+        <div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-catalystcenter_username"></div>
+        <div class="ansibleOptionAnchor" id="parameter-dnac_username"></div>
+        <div class="ansibleOptionAnchor" id="parameter-user"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-catalystcenter_username:
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-dnac_username:
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-user:
+
+      .. rst-class:: ansible-option-title
+
+      **catalystcenter_username**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-catalystcenter_username" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-aliases:`aliases: dnac_username, user`
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`string`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-cell">
+
+      The username for authentication at the Cisco Catalyst Center.
+
+
+      .. rst-class:: ansible-option-line
+
+      :ansible-option-default-bold:`Default:` :ansible-option-default:`"admin"`
+
+      .. raw:: html
+
+        </div>
+
+  * - .. raw:: html
+
+        <div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-catalystcenter_verify"></div>
+        <div class="ansibleOptionAnchor" id="parameter-dnac_verify"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-catalystcenter_verify:
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-dnac_verify:
+
+      .. rst-class:: ansible-option-title
+
+      **catalystcenter_verify**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-catalystcenter_verify" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-aliases:`aliases: dnac_verify`
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`boolean`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-cell">
+
+      Flag to enable or disable SSL certificate verification.
+
+
+      .. rst-class:: ansible-option-line
+
+      :ansible-option-choices:`Choices:`
+
+      - :ansible-option-choices-entry:`false`
+      - :ansible-option-choices-entry-default:`true` :ansible-option-choices-default-mark:`← (default)`
+
+
+      .. raw:: html
+
+        </div>
+
+  * - .. raw:: html
+
+        <div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-catalystcenter_version"></div>
+        <div class="ansibleOptionAnchor" id="parameter-dnac_version"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-catalystcenter_version:
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-dnac_version:
+
+      .. rst-class:: ansible-option-title
+
+      **catalystcenter_version**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-catalystcenter_version" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-aliases:`aliases: dnac_version`
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`string`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-cell">
+
+      Specifies the version of the Cisco Catalyst Center that the SDK should use.
+
+
+      .. rst-class:: ansible-option-line
+
+      :ansible-option-default-bold:`Default:` :ansible-option-default:`"2.3.7.6"`
+
+      .. raw:: html
+
+        </div>
+
+  * - .. raw:: html
+
+        <div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-config"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-config:
+
+      .. rst-class:: ansible-option-title
+
+      **config**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-config" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`dictionary` / :ansible-option-required:`required`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-cell">
+
+      Dictionary of inputs that drive the configuration generation.
+
+
+      .. raw:: html
+
+        </div>
+    
+  * - .. raw:: html
+
+        <div class="ansible-option-indent"></div><div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-config/destination_device_serial_number"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-config/destination_device_serial_number:
+
+      .. rst-class:: ansible-option-title
+
+      **destination_device_serial_number**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-config/destination_device_serial_number" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`string`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-indent-desc"></div><div class="ansible-option-cell">
+
+      Serial number of the destination (replacement) Cisco Catalyst 9000 switch that the refresh targets.
+
+      A serial number is used instead of a management IP address because the replacement switch is often not yet onboarded (so it has no management IP), and a DHCP-assigned address can change between runs, whereas the serial number is stable.
+
+      The serial number is written once as the \ :literal:`config.destination\_device\_serial\_number`\  field of the generated deploy config, and is echoed in the module response. \ :literal:`switch\_refresh\_non\_fabric\_workflow\_manager`\  applies it to every template it deploys.
+
+      Optional. When omitted, the deploy config is still generated but the \ :literal:`config.destination\_device\_serial\_number`\  field is left empty and marked \ :literal:`# [REQUIRED]`\ ; the operator must add the replacement switch serial number before running \ :literal:`switch\_refresh\_non\_fabric\_workflow\_manager`\ .
+
+
+      .. raw:: html
+
+        </div>
+
+  * - .. raw:: html
+
+        <div class="ansible-option-indent"></div><div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-config/exclude_commands"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-config/exclude_commands:
+
+      .. rst-class:: ansible-option-title
+
+      **exclude_commands**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-config/exclude_commands" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`list` / :ansible-option-elements:`elements=string`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-indent-desc"></div><div class="ansible-option-cell">
+
+      Optional list of glob (shell-style wildcard) patterns that match individual command lines anywhere they appear.
+
+      Matched lines are removed from the generated configuration.
+
+      Matching is case-insensitive and applies to the whole line, so a substring match requires surrounding stars, for example \ :literal:`\*route-target\*`\ .
+
+      The removal is applied to the recreated template content in the generated deploy config, so the excluded lines are not reapplied to the replacement.
+
+
+      .. raw:: html
+
+        </div>
+
+  * - .. raw:: html
+
+        <div class="ansible-option-indent"></div><div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-config/exclude_templates"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-config/exclude_templates:
+
+      .. rst-class:: ansible-option-title
+
+      **exclude_templates**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-config/exclude_templates" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`list` / :ansible-option-elements:`elements=dictionary`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-indent-desc"></div><div class="ansible-option-cell">
+
+      Optional list of templates to skip. A skipped template is left out of the playbook entirely, so the operator is not asked to fill its parameters.
+
+      Each entry identifies a template by name, and optionally by project. When \ :literal:`project\_name`\  is given, only the matching template in that project is skipped; when it is omitted, the given name is skipped in every project.
+
+      Matching is exact and case-insensitive; wildcards (for example \ :literal:`\*qos\*`\ ) are not supported here.
+
+      Exclusion always wins over \ :literal:`include\_templates`\  - a template named in both is left out. The number of skipped templates is reported in the module response under \ :literal:`templates\_excluded`\ .
+
+
+      .. raw:: html
+
+        </div>
+    
+  * - .. raw:: html
+
+        <div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-config/exclude_templates/project_name"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-config/exclude_templates/project_name:
+
+      .. rst-class:: ansible-option-title
+
+      **project_name**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-config/exclude_templates/project_name" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`string`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell">
+
+      Project the template belongs to.
+
+      Optional. Omit it to skip the given template name in every project; provide it to skip only the matching template in that one project.
+
+
+      .. raw:: html
+
+        </div>
+
+  * - .. raw:: html
+
+        <div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-config/exclude_templates/template_name"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-config/exclude_templates/template_name:
+
+      .. rst-class:: ansible-option-title
+
+      **template_name**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-config/exclude_templates/template_name" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`string` / :ansible-option-required:`required`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell">
+
+      Name of the template to skip.
+
+
+      .. raw:: html
+
+        </div>
+
+
+  * - .. raw:: html
+
+        <div class="ansible-option-indent"></div><div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-config/include_templates"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-config/include_templates:
+
+      .. rst-class:: ansible-option-title
+
+      **include_templates**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-config/include_templates" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`list` / :ansible-option-elements:`elements=dictionary`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-indent-desc"></div><div class="ansible-option-cell">
+
+      Optional list of extra templates to add to the deploy config as add-ons.
+
+      Use this to have the replacement switch receive a template directly, instead of running \ :literal:`cisco.catalystcenter.switch\_refresh\_non\_fabric\_workflow\_manager`\  separately for it - for example a standard template kept in a shared project, or a template that the module left out and the operator decides is needed.
+
+      An included template is deployed by reference, so it is added even when the same template is already deployed on the source switch. Every parameter it declares is listed with an empty value for the operator to review; which values are actually required is validated at deploy time by \ :literal:`cisco.catalystcenter.switch\_refresh\_non\_fabric\_workflow\_manager`\ .
+
+      Each entry must name both the project and the template, because a template name is unique only within a project and the template first has to be located. Matching is exact and case-insensitive; wildcards are not supported.
+
+      An entry that matches no template is reported in the response \ :literal:`message`\  and does not stop the run.
+
+      Exclusion wins over inclusion - a template named in both \ :literal:`include\_templates`\  and \ :literal:`exclude\_templates`\  is left out.
+
+
+      .. raw:: html
+
+        </div>
+    
+  * - .. raw:: html
+
+        <div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-config/include_templates/project_name"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-config/include_templates/project_name:
+
+      .. rst-class:: ansible-option-title
+
+      **project_name**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-config/include_templates/project_name" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`string` / :ansible-option-required:`required`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell">
+
+      Project the template belongs to.
+
+
+      .. raw:: html
+
+        </div>
+
+  * - .. raw:: html
+
+        <div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-config/include_templates/template_name"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-config/include_templates/template_name:
+
+      .. rst-class:: ansible-option-title
+
+      **template_name**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-config/include_templates/template_name" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`string` / :ansible-option-required:`required`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell">
+
+      Name of the template to add.
+
+
+      .. raw:: html
+
+        </div>
+
+
+  * - .. raw:: html
+
+        <div class="ansible-option-indent"></div><div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-config/interface_mappings"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-config/interface_mappings:
+
+      .. rst-class:: ansible-option-title
+
+      **interface_mappings**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-config/interface_mappings" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`list` / :ansible-option-elements:`elements=dictionary`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-indent-desc"></div><div class="ansible-option-cell">
+
+      List of source-to-destination interface renames for the replacement switch. Applied only when \ :literal:`interface\_migration`\  is \ :literal:`true`\ , and required in that case; ignored when \ :literal:`interface\_migration`\  is \ :literal:`false`\ .
+
+      The default is an identity (same-name) map, so only the ports that move to a differently named interface on the replacement switch need to be listed.
+
+      Renaming an interface header moves the whole indented interface block with it. The match is whole-token and case-insensitive, so \ :literal:`Vlan20`\  is never rewritten inside \ :literal:`Vlan200`\ .
+
+      Sub-interfaces of a mapped parent are handled automatically and do not need to be listed. When \ :literal:`GigabitEthernet1/0/1`\  is mapped, a sub-interface such as \ :literal:`GigabitEthernet1/0/1.100`\  is renamed to the destination parent keeping the same unit (for example \ :literal:`GigabitEthernet2/0/1.100`\ ).
+
+      The mapping must be unambiguous, or the module fails validation before writing anything. A source interface may be listed only once (it cannot map to two different destinations). Mapping an interface to its own name is allowed and is treated as a no-op (the same as not listing it).
+
+      Swaps and chained renames are supported. Mapping \ :literal:`GigabitEthernet1/0/1`\  to \ :literal:`GigabitEthernet1/0/2`\  together with \ :literal:`GigabitEthernet1/0/2`\  to \ :literal:`GigabitEthernet1/0/1`\  swaps the two, and \ :literal:`A`\  to \ :literal:`B`\  together with \ :literal:`B`\  to \ :literal:`C`\  renames each independently. All renames are applied in a single simultaneous pass, so an interface may appear as both a source and a destination without the names cascading into one another.
+
+      Each \ :literal:`source\_interface\_name`\  must be an interface that exists on the source switch. The mappings are checked against the source device's interface inventory right after the device is resolved, and the module fails before writing anything if a \ :literal:`source\_interface\_name`\  is not found - a sub-interface such as \ :literal:`GigabitEthernet1/0/1.100`\  satisfies its parent \ :literal:`GigabitEthernet1/0/1`\ .
+
+      The renamed interfaces are written into the recreated template content in the generated deploy config, so the replacement switch is configured with the destination interface names. A name that appears as a template variable (for example \ :literal:`$Vlan20`\ ) keeps its variable name and is resolved at deploy time.
+
+
+      .. raw:: html
+
+        </div>
+    
+  * - .. raw:: html
+
+        <div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-config/interface_mappings/destination_interface_name"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-config/interface_mappings/destination_interface_name:
+
+      .. rst-class:: ansible-option-title
+
+      **destination_interface_name**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-config/interface_mappings/destination_interface_name" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`string` / :ansible-option-required:`required`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell">
+
+      Interface name to use on the replacement switch, for example \ :literal:`Vlan220`\ .
+
+
+      .. raw:: html
+
+        </div>
+
+  * - .. raw:: html
+
+        <div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-config/interface_mappings/source_interface_name"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-config/interface_mappings/source_interface_name:
+
+      .. rst-class:: ansible-option-title
+
+      **source_interface_name**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-config/interface_mappings/source_interface_name" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`string` / :ansible-option-required:`required`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell">
+
+      Interface name on the source switch, for example \ :literal:`Vlan20`\ .
+
+
+      .. raw:: html
+
+        </div>
+
+
+  * - .. raw:: html
+
+        <div class="ansible-option-indent"></div><div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-config/interface_migration"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-config/interface_migration:
+
+      .. rst-class:: ansible-option-title
+
+      **interface_migration**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-config/interface_migration" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`boolean`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-indent-desc"></div><div class="ansible-option-cell">
+
+      Whether the replacement switch uses different interface names than the source switch, so \ :literal:`interface\_mappings`\  must be applied.
+
+      When \ :literal:`true`\ , \ :literal:`interface\_mappings`\  is mandatory - the module fails validation if it is missing or empty - and the listed source-to-destination renames are applied to the recreated configuration.
+
+      When \ :literal:`false`\  (the default), \ :literal:`interface\_mappings`\  is ignored - the recreated configuration keeps the source interface names unchanged, even if \ :literal:`interface\_mappings`\  is supplied.
+
+
+      .. rst-class:: ansible-option-line
+
+      :ansible-option-choices:`Choices:`
+
+      - :ansible-option-choices-entry-default:`false` :ansible-option-choices-default-mark:`← (default)`
+      - :ansible-option-choices-entry:`true`
+
+
+      .. raw:: html
+
+        </div>
+
+  * - .. raw:: html
+
+        <div class="ansible-option-indent"></div><div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-config/source_device_ip"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-config/source_device_ip:
+
+      .. rst-class:: ansible-option-title
+
+      **source_device_ip**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-config/source_device_ip" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`string` / :ansible-option-required:`required`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-indent-desc"></div><div class="ansible-option-cell">
+
+      Management IP address of the source (legacy) switch whose deployed templates and their realized configuration are read from Cisco Catalyst Center to build the deploy config.
+
+
+      .. raw:: html
+
+        </div>
+
+
+  * - .. raw:: html
+
+        <div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-file_path"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-file_path:
+
+      .. rst-class:: ansible-option-title
+
+      **file_path**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-file_path" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`string`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-cell">
+
+      Path of the YAML file where the generated deploy config is written.
+
+      If not provided, the file is written to the current working directory using the default name \ :literal:`\<source\_device\_ip\>\_refresh\_playbook\_config.yml`\ , for example \ :literal:`204.1.1.25\_refresh\_playbook\_config.yml`\ .
+
+      Any missing parent directories in the path are created.
+
+
+      .. raw:: html
+
+        </div>
+
+  * - .. raw:: html
+
+        <div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-state"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-state:
+
+      .. rst-class:: ansible-option-title
+
+      **state**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-state" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`string`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-cell">
+
+      The desired state of Cisco Catalyst Center after module execution.
+
+
+      .. rst-class:: ansible-option-line
+
+      :ansible-option-choices:`Choices:`
+
+      - :ansible-option-choices-entry-default:`"gathered"` :ansible-option-choices-default-mark:`← (default)`
+
+
+      .. raw:: html
+
+        </div>
+
+  * - .. raw:: html
+
+        <div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-validate_response_schema"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__parameter-validate_response_schema:
+
+      .. rst-class:: ansible-option-title
+
+      **validate_response_schema**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-validate_response_schema" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`boolean`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-cell">
+
+      Flag for Cisco Catalyst Center SDK to enable the validation of request bodies against a JSON schema.
+
+
+      .. rst-class:: ansible-option-line
+
+      :ansible-option-choices:`Choices:`
+
+      - :ansible-option-choices-entry:`false`
+      - :ansible-option-choices-entry-default:`true` :ansible-option-choices-default-mark:`← (default)`
+
+
+      .. raw:: html
+
+        </div>
+
+
+.. Attributes
+
+
+.. Notes
+
+Notes
+-----
+
+.. note::
+   - Cisco Catalyst Center \>= 2.3.7.9
+   - The module reads only from Cisco Catalyst Center and writes a local file.
+   - The set of templates deployed on the source switch, and the realized CLI for each, is read from the \ :literal:`deployedTemplateDetails`\  endpoint. That endpoint has no Catalyst Center SDK wrapper, so the module calls it directly as a raw REST \ :literal:`GET`\ ; every other Catalyst Center read uses a published SDK method.
+   - SDK Methods used are
+     devices.Devices.get\_device\_list
+     devices.Devices.get\_interface\_info\_by\_id
+     configuration\_templates.ConfigurationTemplates.get\_templates\_details
+     configuration\_templates.ConfigurationTemplates.get\_template\_details
+   - SDK Paths used are
+     GET /dna/intent/api/v1/network-device
+     GET /dna/intent/api/v1/interface/network-device/{deviceId}
+     GET /dna/intent/api/v2/template-programmer/template
+     GET /dna/intent/api/v1/template-programmer/template/{templateId}
+     GET /dna/intent/api/v1/template-programmer/template/deployedTemplateDetails/{deviceId}
+   - Does not support \ :literal:`check\_mode`\ 
+   - The plugin runs on the control node and does not use any ansible connection plugins instead embedded connection manager from Cisco Catalyst Center SDK
+   - Requires Python \>= 3.10, matching the controller Python versions supported by the collection's minimum ansible-core version (see the collection README for the current ansible-core / Python compatibility range)
+
+.. Seealso
+
+
+.. Examples
+
+Examples
+--------
+
+.. code-block:: yaml+jinja
+
+    
+    - name: Generate the deploy config for a non-fabric switch refresh
+      cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator:
+        catalystcenter_host: "{{ catalystcenter_host }}"
+        catalystcenter_username: "{{ catalystcenter_username }}"
+        catalystcenter_password: "{{ catalystcenter_password }}"
+        catalystcenter_verify: "{{ catalystcenter_verify }}"
+        catalystcenter_port: "{{ catalystcenter_port }}"
+        catalystcenter_version: "{{ catalystcenter_version }}"
+        catalystcenter_debug: "{{ catalystcenter_debug }}"
+        catalystcenter_log: true
+        catalystcenter_log_level: INFO
+        state: gathered
+        config:
+          source_device_ip: "204.1.1.25"
+          destination_device_serial_number: "FJC2334ABCD"
+
+    - name: Generate the deploy config to a custom path, skipping and adding specific templates
+      cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator:
+        catalystcenter_host: "{{ catalystcenter_host }}"
+        catalystcenter_username: "{{ catalystcenter_username }}"
+        catalystcenter_password: "{{ catalystcenter_password }}"
+        catalystcenter_verify: "{{ catalystcenter_verify }}"
+        catalystcenter_port: "{{ catalystcenter_port }}"
+        catalystcenter_version: "{{ catalystcenter_version }}"
+        catalystcenter_debug: "{{ catalystcenter_debug }}"
+        catalystcenter_log: true
+        catalystcenter_log_level: INFO
+        state: gathered
+        file_path: "tmp/switch_refresh_204.1.1.25.yml"
+        backup_file_path: "tmp/switch_refresh_204.1.1.25_backup.yml"
+        config:
+          source_device_ip: "204.1.1.25"
+          destination_device_serial_number: "FJC2334ABCD"
+          # Skip templates you do not want on the replacement switch.
+          exclude_templates:
+            - template_name: "Legacy QoS Template"      # skip this name in every project
+            - template_name: "Refresh_Vlan"             # skip only the one in this project
+              project_name: "Nonfabric_Refresh_Test"
+          # Add extra templates that are not attached to the switch's profile.
+          include_templates:
+            - project_name: "Shared_Standard_Templates"
+              template_name: "Corporate NTP"
+
+    - name: Generate the deploy config, renaming interfaces on the replacement switch
+      cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator:
+        catalystcenter_host: "{{ catalystcenter_host }}"
+        catalystcenter_username: "{{ catalystcenter_username }}"
+        catalystcenter_password: "{{ catalystcenter_password }}"
+        catalystcenter_verify: "{{ catalystcenter_verify }}"
+        catalystcenter_port: "{{ catalystcenter_port }}"
+        catalystcenter_version: "{{ catalystcenter_version }}"
+        catalystcenter_debug: "{{ catalystcenter_debug }}"
+        catalystcenter_log: true
+        catalystcenter_log_level: INFO
+        state: gathered
+        config:
+          source_device_ip: "204.1.1.25"
+          destination_device_serial_number: "FJC2334ABCD"
+          # Turn on interface migration; interface_mappings is then mandatory.
+          interface_migration: true
+          interface_mappings:
+            - source_interface_name: "GigabitEthernet1/0/1"
+              destination_interface_name: "GigabitEthernet2/0/1"
+            - source_interface_name: "Vlan20"
+              destination_interface_name: "Vlan220"
+
+    - name: Preview the deploy config before the replacement switch is onboarded (no serial yet)
+      cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator:
+        catalystcenter_host: "{{ catalystcenter_host }}"
+        catalystcenter_username: "{{ catalystcenter_username }}"
+        catalystcenter_password: "{{ catalystcenter_password }}"
+        catalystcenter_verify: "{{ catalystcenter_verify }}"
+        catalystcenter_port: "{{ catalystcenter_port }}"
+        catalystcenter_version: "{{ catalystcenter_version }}"
+        catalystcenter_debug: "{{ catalystcenter_debug }}"
+        catalystcenter_log: true
+        catalystcenter_log_level: INFO
+        state: gathered
+        config:
+          # destination_device_serial_number omitted - fill it in the generated file
+          # (under config) before deploying.
+          source_device_ip: "204.1.1.25"
+
+
+
+
+.. Facts
+
+
+.. Return values
+
+Return Values
+-------------
+Common return values are documented :ref:`here <common_return_values>`, the following are the fields unique to this module:
+
+.. rst-class:: ansible-option-table
+
+.. list-table::
+  :width: 100%
+  :widths: auto
+  :header-rows: 1
+
+  * - Key
+    - Description
+
+  * - .. raw:: html
+
+        <div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="return-response_1"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__return-response_1:
+
+      .. rst-class:: ansible-option-title
+
+      **response_1**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#return-response_1" title="Permalink to this return value"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`dictionary`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-cell">
+
+      A dictionary with the summary of the generated deploy config.
+
+
+      .. rst-class:: ansible-option-line
+
+      :ansible-option-returned-bold:`Returned:` always
+
+      .. rst-class:: ansible-option-line
+      .. rst-class:: ansible-option-sample
+
+      :ansible-option-sample-bold:`Sample:` :ansible-rv-sample-value:`{"msg": "Config generated for device 'FJC2334ABCD' from source '204.1.1.25': 2 template(s) to deploy.", "response": {"backup\_file\_path": "204.1.1.25\_refresh\_backup.yml", "destination\_device\_serial\_number": "FJC2334ABCD", "file\_path": "204.1.1.25\_refresh\_playbook\_config.yml", "message": "Config generated for device 'FJC2334ABCD' from source '204.1.1.25': 2 template(s) to deploy.", "source\_device\_ip": "204.1.1.25", "status": "success", "template\_parameters\_to\_fill": 1, "templates\_excluded": 1, "templates\_to\_deploy": 2}, "status": "success"}`
+
+
+      .. raw:: html
+
+        </div>
+
+    
+  * - .. raw:: html
+
+        <div class="ansible-option-indent"></div><div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="return-response_1/changed"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__return-response_1/changed:
+
+      .. rst-class:: ansible-option-title
+
+      **changed**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#return-response_1/changed" title="Permalink to this return value"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`boolean`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-indent-desc"></div><div class="ansible-option-cell">
+
+      Whether a file was written; \ :literal:`false`\  when the deploy config was already up to date.
+
+
+      .. rst-class:: ansible-option-line
+
+      :ansible-option-returned-bold:`Returned:` always
+
+
+      .. raw:: html
+
+        </div>
+
+
+  * - .. raw:: html
+
+        <div class="ansible-option-indent"></div><div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="return-response_1/msg"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__return-response_1/msg:
+
+      .. rst-class:: ansible-option-title
+
+      **msg**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#return-response_1/msg" title="Permalink to this return value"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`string`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-indent-desc"></div><div class="ansible-option-cell">
+
+      One-line human-readable summary (same text as \ :literal:`response.message`\ ).
+
+
+      .. rst-class:: ansible-option-line
+
+      :ansible-option-returned-bold:`Returned:` always
+
+
+      .. raw:: html
+
+        </div>
+
+
+  * - .. raw:: html
+
+        <div class="ansible-option-indent"></div><div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="return-response_1/response"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__return-response_1/response:
+
+      .. rst-class:: ansible-option-title
+
+      **response**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#return-response_1/response" title="Permalink to this return value"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`dictionary`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-indent-desc"></div><div class="ansible-option-cell">
+
+      The structured summary payload.
+
+
+      .. rst-class:: ansible-option-line
+
+      :ansible-option-returned-bold:`Returned:` always
+
+
+      .. raw:: html
+
+        </div>
+
+    
+  * - .. raw:: html
+
+        <div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="return-response_1/response/backup_file_path"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__return-response_1/response/backup_file_path:
+
+      .. rst-class:: ansible-option-title
+
+      **backup_file_path**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#return-response_1/response/backup_file_path" title="Permalink to this return value"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`string`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell">
+
+      Path of the read-only backup copy of the deploy config.
+
+
+      .. rst-class:: ansible-option-line
+
+      :ansible-option-returned-bold:`Returned:` always
+
+
+      .. raw:: html
+
+        </div>
+
+
+  * - .. raw:: html
+
+        <div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="return-response_1/response/destination_device_serial_number"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__return-response_1/response/destination_device_serial_number:
+
+      .. rst-class:: ansible-option-title
+
+      **destination_device_serial_number**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#return-response_1/response/destination_device_serial_number" title="Permalink to this return value"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`string`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell">
+
+      Serial number of the replacement switch the deploy config targets.
+
+
+      .. rst-class:: ansible-option-line
+
+      :ansible-option-returned-bold:`Returned:` always
+
+
+      .. raw:: html
+
+        </div>
+
+
+  * - .. raw:: html
+
+        <div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="return-response_1/response/file_path"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__return-response_1/response/file_path:
+
+      .. rst-class:: ansible-option-title
+
+      **file_path**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#return-response_1/response/file_path" title="Permalink to this return value"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`string`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell">
+
+      Path of the generated deploy config file.
+
+
+      .. rst-class:: ansible-option-line
+
+      :ansible-option-returned-bold:`Returned:` always
+
+
+      .. raw:: html
+
+        </div>
+
+
+  * - .. raw:: html
+
+        <div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="return-response_1/response/message"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__return-response_1/response/message:
+
+      .. rst-class:: ansible-option-title
+
+      **message**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#return-response_1/response/message" title="Permalink to this return value"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`string`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell">
+
+      One-line human-readable summary of the run.
+
+
+      .. rst-class:: ansible-option-line
+
+      :ansible-option-returned-bold:`Returned:` always
+
+
+      .. raw:: html
+
+        </div>
+
+
+  * - .. raw:: html
+
+        <div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="return-response_1/response/source_device_ip"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__return-response_1/response/source_device_ip:
+
+      .. rst-class:: ansible-option-title
+
+      **source_device_ip**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#return-response_1/response/source_device_ip" title="Permalink to this return value"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`string`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell">
+
+      Management IP of the source (legacy) switch that was read.
+
+
+      .. rst-class:: ansible-option-line
+
+      :ansible-option-returned-bold:`Returned:` always
+
+
+      .. raw:: html
+
+        </div>
+
+
+  * - .. raw:: html
+
+        <div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="return-response_1/response/status"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__return-response_1/response/status:
+
+      .. rst-class:: ansible-option-title
+
+      **status**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#return-response_1/response/status" title="Permalink to this return value"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`string`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell">
+
+      Outcome of the generation.
+
+
+      .. rst-class:: ansible-option-line
+
+      :ansible-option-returned-bold:`Returned:` always
+
+      .. rst-class:: ansible-option-line
+
+      :ansible-option-choices:`Can only return:`
+
+      - :ansible-option-choices-entry:`"success"`
+      - :ansible-option-choices-entry:`"failed"`
+
+
+
+      .. raw:: html
+
+        </div>
+
+
+  * - .. raw:: html
+
+        <div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="return-response_1/response/template_parameters_to_fill"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__return-response_1/response/template_parameters_to_fill:
+
+      .. rst-class:: ansible-option-title
+
+      **template_parameters_to_fill**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#return-response_1/response/template_parameters_to_fill" title="Permalink to this return value"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`integer`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell">
+
+      Number of by-reference (\ :literal:`include\_templates`\ ) template parameters listed in the deploy config for the operator to review. Which of these are actually required is validated at deploy time by \ :literal:`switch\_refresh\_non\_fabric\_workflow\_manager`\ .
+
+
+
+      .. rst-class:: ansible-option-line
+
+      :ansible-option-returned-bold:`Returned:` always
+
+
+      .. raw:: html
+
+        </div>
+
+
+  * - .. raw:: html
+
+        <div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="return-response_1/response/templates_excluded"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__return-response_1/response/templates_excluded:
+
+      .. rst-class:: ansible-option-title
+
+      **templates_excluded**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#return-response_1/response/templates_excluded" title="Permalink to this return value"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`integer`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell">
+
+      Number of templates left out via \ :literal:`exclude\_templates`\ .
+
+
+      .. rst-class:: ansible-option-line
+
+      :ansible-option-returned-bold:`Returned:` always
+
+
+      .. raw:: html
+
+        </div>
+
+
+  * - .. raw:: html
+
+        <div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="return-response_1/response/templates_to_deploy"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__return-response_1/response/templates_to_deploy:
+
+      .. rst-class:: ansible-option-title
+
+      **templates_to_deploy**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#return-response_1/response/templates_to_deploy" title="Permalink to this return value"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`integer`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell">
+
+      Number of templates written into the deploy config.
+
+
+      .. rst-class:: ansible-option-line
+
+      :ansible-option-returned-bold:`Returned:` always
+
+
+      .. raw:: html
+
+        </div>
+
+
+
+  * - .. raw:: html
+
+        <div class="ansible-option-indent"></div><div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="return-response_1/status"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__return-response_1/status:
+
+      .. rst-class:: ansible-option-title
+
+      **status**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#return-response_1/status" title="Permalink to this return value"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`string`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-indent-desc"></div><div class="ansible-option-cell">
+
+      Overall outcome of the run.
+
+
+      .. rst-class:: ansible-option-line
+
+      :ansible-option-returned-bold:`Returned:` always
+
+      .. rst-class:: ansible-option-line
+
+      :ansible-option-choices:`Can only return:`
+
+      - :ansible-option-choices-entry:`"success"`
+      - :ansible-option-choices-entry:`"failed"`
+
+
+
+      .. raw:: html
+
+        </div>
+
+
+
+  * - .. raw:: html
+
+        <div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="return-response_2"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__return-response_2:
+
+      .. rst-class:: ansible-option-title
+
+      **response_2**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#return-response_2" title="Permalink to this return value"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`dictionary`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-cell">
+
+      Idempotent scenario where the generated content already matches the existing files. The module reports \ :literal:`changed=false`\  and rewrites nothing.
+
+
+
+      .. rst-class:: ansible-option-line
+
+      :ansible-option-returned-bold:`Returned:` success
+
+      .. rst-class:: ansible-option-line
+      .. rst-class:: ansible-option-sample
+
+      :ansible-option-sample-bold:`Sample:` :ansible-rv-sample-value:`{"msg": "Config already up to date for device 'FJC2334ABCD' from source '204.1.1.25': 2 template(s) to deploy.", "response": {"backup\_file\_path": "204.1.1.25\_refresh\_backup.yml", "destination\_device\_serial\_number": "FJC2334ABCD", "file\_path": "204.1.1.25\_refresh\_playbook\_config.yml", "message": "Config already up to date for device 'FJC2334ABCD' from source '204.1.1.25': 2 template(s) to deploy.", "source\_device\_ip": "204.1.1.25", "status": "success", "template\_parameters\_to\_fill": 1, "templates\_excluded": 1, "templates\_to\_deploy": 2}, "status": "success"}`
+
+
+      .. raw:: html
+
+        </div>
+
+
+  * - .. raw:: html
+
+        <div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="return-response_3"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module__return-response_3:
+
+      .. rst-class:: ansible-option-title
+
+      **response_3**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#return-response_3" title="Permalink to this return value"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`dictionary`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-cell">
+
+      A dictionary describing the validation or runtime error.
+
+
+      .. rst-class:: ansible-option-line
+
+      :ansible-option-returned-bold:`Returned:` failure
+
+      .. rst-class:: ansible-option-line
+      .. rst-class:: ansible-option-sample
+
+      :ansible-option-sample-bold:`Sample:` :ansible-rv-sample-value:`{"msg": "Source device '204.1.1.25' was not found in Cisco Catalyst Center.", "response": "Source device '204.1.1.25' was not found in Cisco Catalyst Center."}`
+
+
+      .. raw:: html
+
+        </div>
+
+
+
+..  Status (Presently only deprecated)
+
+
+.. Authors
+
+Authors
+~~~~~~~
+
+- Sunil Shatagopa (@shatagopasunil)
+- Madhan Sankaranarayanan (@madhansansel)
+
+
+
+.. Extra links
+
+Collection links
+~~~~~~~~~~~~~~~~
+
+.. raw:: html
+
+  <p class="ansible-links">
+    <a href="https://github.com/cisco-en-programmability/catalystcenter-ansible/issues" aria-role="button" target="_blank" rel="noopener external">Issue Tracker</a>
+    <a href="https://github.com/cisco-en-programmability/catalystcenter-ansible" aria-role="button" target="_blank" rel="noopener external">Repository (Sources)</a>
+  </p>
+
+.. Parsing errors
+

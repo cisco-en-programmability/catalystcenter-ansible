@@ -1,0 +1,794 @@
+
+.. Document meta
+
+:orphan:
+
+.. |antsibull-internal-nbsp| unicode:: 0xA0
+    :trim:
+
+.. role:: ansible-attribute-support-label
+.. role:: ansible-attribute-support-property
+.. role:: ansible-attribute-support-full
+.. role:: ansible-attribute-support-partial
+.. role:: ansible-attribute-support-none
+.. role:: ansible-attribute-support-na
+.. role:: ansible-option-type
+.. role:: ansible-option-elements
+.. role:: ansible-option-required
+.. role:: ansible-option-versionadded
+.. role:: ansible-option-aliases
+.. role:: ansible-option-choices
+.. role:: ansible-option-choices-default-mark
+.. role:: ansible-option-default-bold
+.. role:: ansible-option-configuration
+.. role:: ansible-option-returned-bold
+.. role:: ansible-option-sample-bold
+
+.. Anchors
+
+.. _ansible_collections.cisco.catalystcenter.switch_refresh_sda_fabric_edge_same_ip_repair_module:
+
+.. Anchors: short name for ansible.builtin
+
+.. Anchors: aliases
+
+
+
+.. Title
+
+cisco.catalystcenter.switch_refresh_sda_fabric_edge_same_ip_repair module -- Prepare a recovery snapshot for an SDA edge switch serial correction
++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+.. Collection note
+
+.. note::
+    This module is part of the `cisco.catalystcenter collection <https://galaxy.ansible.com/cisco/catalystcenter>`_ (version 2.16.0).
+
+    To install it, use: :code:`ansible-galaxy collection install cisco.catalystcenter`.
+
+    To use it in a playbook, specify: :code:`cisco.catalystcenter.switch_refresh_sda_fabric_edge_same_ip_repair`.
+
+.. version_added
+
+.. rst-class:: ansible-version-added
+
+New in cisco.catalystcenter 2.14.0
+
+.. contents::
+   :local:
+   :depth: 1
+
+.. Deprecated
+
+
+Synopsis
+--------
+
+.. Description
+
+- Controller-local action used by the \ :literal:`switch\_refresh\_sda\_fabric\_edge\_same\_ip`\  role during restore.
+- Validates explicitly declared replacement serial corrections against the saved source snapshot.
+- Writes a separate recovery snapshot or validates a matching recovery snapshot from a previous attempt.
+
+.. note::
+    This module has a corresponding :ref:`action plugin <action_plugins>`.
+
+.. Aliases
+
+
+.. Requirements
+
+
+
+
+
+
+.. Options
+
+Parameters
+----------
+
+.. rst-class:: ansible-option-table
+
+.. list-table::
+  :width: 100%
+  :widths: auto
+  :header-rows: 1
+
+  * - Parameter
+    - Comments
+
+  * - .. raw:: html
+
+        <div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-batches"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_sda_fabric_edge_same_ip_repair_module__parameter-batches:
+
+      .. rst-class:: ansible-option-title
+
+      **batches**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-batches" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`list` / :ansible-option-elements:`elements=dictionary` / :ansible-option-required:`required`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-cell">
+
+      Full role batch input with the corrected replacement serials.
+
+
+      .. raw:: html
+
+        </div>
+
+  * - .. raw:: html
+
+        <div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-controller"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_sda_fabric_edge_same_ip_repair_module__parameter-controller:
+
+      .. rst-class:: ansible-option-title
+
+      **controller**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-controller" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`string` / :ansible-option-required:`required`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-cell">
+
+      Catalyst Center controller identifier used to validate the snapshot.
+
+
+      .. raw:: html
+
+        </div>
+
+  * - .. raw:: html
+
+        <div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-corrections"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_sda_fabric_edge_same_ip_repair_module__parameter-corrections:
+
+      .. rst-class:: ansible-option-title
+
+      **corrections**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-corrections" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`list` / :ansible-option-elements:`elements=dictionary` / :ansible-option-required:`required`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-cell">
+
+      Declared serial corrections for the saved snapshot.
+
+
+      .. raw:: html
+
+        </div>
+    
+  * - .. raw:: html
+
+        <div class="ansible-option-indent"></div><div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-corrections/batch"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_sda_fabric_edge_same_ip_repair_module__parameter-corrections/batch:
+
+      .. rst-class:: ansible-option-title
+
+      **batch**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-corrections/batch" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`string` / :ansible-option-required:`required`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-indent-desc"></div><div class="ansible-option-cell">
+
+      Name of the affected batch in the source snapshot.
+
+
+      .. raw:: html
+
+        </div>
+
+  * - .. raw:: html
+
+        <div class="ansible-option-indent"></div><div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-corrections/expected_saved_serial"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_sda_fabric_edge_same_ip_repair_module__parameter-corrections/expected_saved_serial:
+
+      .. rst-class:: ansible-option-title
+
+      **expected_saved_serial**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-corrections/expected_saved_serial" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`string` / :ansible-option-required:`required`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-indent-desc"></div><div class="ansible-option-cell">
+
+      Original replacement serial recorded in the source snapshot.
+
+
+      .. raw:: html
+
+        </div>
+
+  * - .. raw:: html
+
+        <div class="ansible-option-indent"></div><div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-corrections/management_ip"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_sda_fabric_edge_same_ip_repair_module__parameter-corrections/management_ip:
+
+      .. rst-class:: ansible-option-title
+
+      **management_ip**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-corrections/management_ip" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`string` / :ansible-option-required:`required`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-indent-desc"></div><div class="ansible-option-cell">
+
+      Management IP of the mapped device whose replacement serial is corrected.
+
+
+      .. raw:: html
+
+        </div>
+
+
+  * - .. raw:: html
+
+        <div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-destination"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_sda_fabric_edge_same_ip_repair_module__parameter-destination:
+
+      .. rst-class:: ansible-option-title
+
+      **destination**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-destination" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`path` / :ansible-option-required:`required`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-cell">
+
+      Absolute path to the separate recovery snapshot directory on the Ansible controller.
+
+
+      .. raw:: html
+
+        </div>
+
+  * - .. raw:: html
+
+        <div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-plans"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_sda_fabric_edge_same_ip_repair_module__parameter-plans:
+
+      .. rst-class:: ansible-option-title
+
+      **plans**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-plans" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`list` / :ansible-option-elements:`elements=dictionary` / :ansible-option-required:`required`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-cell">
+
+      Validated batch plans derived by the role from \ :ansopt:`cisco.catalystcenter.switch\_refresh\_sda\_fabric\_edge\_same\_ip\_repair#module:batches`\ .
+
+
+      .. raw:: html
+
+        </div>
+
+  * - .. raw:: html
+
+        <div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-source"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_sda_fabric_edge_same_ip_repair_module__parameter-source:
+
+      .. rst-class:: ansible-option-title
+
+      **source**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-source" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`path` / :ansible-option-required:`required`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-cell">
+
+      Absolute path to the original snapshot directory on the Ansible controller.
+
+
+      .. raw:: html
+
+        </div>
+
+  * - .. raw:: html
+
+        <div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-swim_enabled"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_sda_fabric_edge_same_ip_repair_module__parameter-swim_enabled:
+
+      .. rst-class:: ansible-option-title
+
+      **swim_enabled**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-swim_enabled" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`boolean` / :ansible-option-required:`required`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-cell">
+
+      Whether the role enables SWIM image preparation for the batch plans.
+
+
+      .. rst-class:: ansible-option-line
+
+      :ansible-option-choices:`Choices:`
+
+      - :ansible-option-choices-entry:`false`
+      - :ansible-option-choices-entry:`true`
+
+
+      .. raw:: html
+
+        </div>
+
+
+.. Attributes
+
+
+Attributes
+----------
+
+.. rst-class:: ansible-option-table
+
+.. list-table::
+  :width: 100%
+  :widths: auto
+  :header-rows: 1
+
+  * - Attribute
+    - Support
+    - Description
+
+  * - .. raw:: html
+
+        <div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="attribute-action"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_sda_fabric_edge_same_ip_repair_module__attribute-action:
+
+      .. rst-class:: ansible-option-title
+
+      **action**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#attribute-action" title="Permalink to this attribute"></a>
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-cell">
+
+      :ansible-attribute-support-label:`Support: \ `\ :ansible-attribute-support-full:`full`
+
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-cell">
+
+      Runs entirely through the action plugin on the Ansible controller.
+
+
+      .. raw:: html
+
+        </div>
+
+
+  * - .. raw:: html
+
+        <div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="attribute-check_mode"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_sda_fabric_edge_same_ip_repair_module__attribute-check_mode:
+
+      .. rst-class:: ansible-option-title
+
+      **check_mode**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#attribute-check_mode" title="Permalink to this attribute"></a>
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-cell">
+
+      :ansible-attribute-support-label:`Support: \ `\ :ansible-attribute-support-none:`none`
+
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-cell">
+
+      The enclosing role rejects check mode.
+
+
+      .. raw:: html
+
+        </div>
+
+
+  * - .. raw:: html
+
+        <div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="attribute-diff_mode"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_sda_fabric_edge_same_ip_repair_module__attribute-diff_mode:
+
+      .. rst-class:: ansible-option-title
+
+      **diff_mode**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#attribute-diff_mode" title="Permalink to this attribute"></a>
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-cell">
+
+      :ansible-attribute-support-label:`Support: \ `\ :ansible-attribute-support-none:`none`
+
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-cell">
+
+      Reports the recovery snapshot path and corrected targets.
+
+
+      .. raw:: html
+
+        </div>
+
+
+
+.. Notes
+
+Notes
+-----
+
+.. note::
+   - The role supplies the inputs and holds the source snapshot lock when calling this action.
+   - Run serial correction through the role, which validates live inventory and LAN Automation state before onboarding.
+
+.. Seealso
+
+
+.. Examples
+
+Examples
+--------
+
+.. code-block:: yaml+jinja
+
+    
+    - name: Prepare the recovery snapshot inside the role while holding the source lock
+      cisco.catalystcenter.switch_refresh_sda_fabric_edge_same_ip_repair:
+        source: "{{ edge_same_ip_source_root }}"
+        destination: "{{ switch_refresh_sda_fabric_edge_same_ip_recovery_snapshot_dir }}"
+        batches: "{{ switch_refresh_sda_fabric_edge_same_ip_batches }}"
+        plans: "{{ edge_same_ip_plans }}"
+        corrections: "{{ switch_refresh_sda_fabric_edge_same_ip_serial_corrections }}"
+        controller: "{{ edge_same_ip_controller }}"
+        swim_enabled: "{{ switch_refresh_sda_fabric_edge_same_ip_swim_enabled }}"
+      no_log: true
+
+
+
+
+.. Facts
+
+
+.. Return values
+
+Return Values
+-------------
+Common return values are documented :ref:`here <common_return_values>`, the following are the fields unique to this module:
+
+.. rst-class:: ansible-option-table
+
+.. list-table::
+  :width: 100%
+  :widths: auto
+  :header-rows: 1
+
+  * - Key
+    - Description
+
+  * - .. raw:: html
+
+        <div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="return-repair_error"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_sda_fabric_edge_same_ip_repair_module__return-repair_error:
+
+      .. rst-class:: ansible-option-title
+
+      **repair_error**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#return-repair_error" title="Permalink to this return value"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`string`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-cell">
+
+      Explanation when the action cannot prepare or validate the recovery snapshot.
+
+
+      .. rst-class:: ansible-option-line
+
+      :ansible-option-returned-bold:`Returned:` failure
+
+
+      .. raw:: html
+
+        </div>
+
+
+  * - .. raw:: html
+
+        <div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="return-snapshot_dir"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_sda_fabric_edge_same_ip_repair_module__return-snapshot_dir:
+
+      .. rst-class:: ansible-option-title
+
+      **snapshot_dir**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#return-snapshot_dir" title="Permalink to this return value"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`string`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-cell">
+
+      Absolute path to the validated recovery snapshot directory.
+
+
+      .. rst-class:: ansible-option-line
+
+      :ansible-option-returned-bold:`Returned:` success
+
+
+      .. raw:: html
+
+        </div>
+
+
+  * - .. raw:: html
+
+        <div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="return-targets"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.switch_refresh_sda_fabric_edge_same_ip_repair_module__return-targets:
+
+      .. rst-class:: ansible-option-title
+
+      **targets**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#return-targets" title="Permalink to this return value"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`dictionary`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-cell">
+
+      Map from affected batch names to management IPs with corrected replacement serials.
+
+
+      .. rst-class:: ansible-option-line
+
+      :ansible-option-returned-bold:`Returned:` success
+
+
+      .. raw:: html
+
+        </div>
+
+
+
+..  Status (Presently only deprecated)
+
+
+.. Authors
+
+Authors
+~~~~~~~
+
+- Vivek Raj Penke (@vpenke)
+
+
+
+.. Extra links
+
+Collection links
+~~~~~~~~~~~~~~~~
+
+.. raw:: html
+
+  <p class="ansible-links">
+    <a href="https://github.com/cisco-en-programmability/catalystcenter-ansible/issues" aria-role="button" target="_blank" rel="noopener external">Issue Tracker</a>
+    <a href="https://github.com/cisco-en-programmability/catalystcenter-ansible" aria-role="button" target="_blank" rel="noopener external">Repository (Sources)</a>
+  </p>
+
+.. Parsing errors
+
