@@ -140,8 +140,8 @@ seealso:
     link: https://developer.cisco.com/docs/dna-center/#!update-network
 notes:
   - SDK Method used are
-    network_settings.NetworkSettings.create_network,
-    network_settings.NetworkSettings.update_network,
+    network_settings.NetworkSettings.create_network_v2,
+    network_settings.NetworkSettings.update_network_v2,
   - Paths used are
     post /dna/intent/api/v2/network/{siteId},
     put /dna/intent/api/v2/network/{siteId},

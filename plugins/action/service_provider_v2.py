@@ -75,7 +75,7 @@ def _build_action_module():
             try:
                 items = self.catalystcenter.exec(
                     family="network_settings",
-                    function="get_service_provider_details",
+                    function="get_service_provider_details_v2",
                     params=self.get_all_params(name=name),
                 )
                 if isinstance(items, dict):
@@ -132,7 +132,7 @@ def _build_action_module():
         def create(self):
             result = self.catalystcenter.exec(
                 family="network_settings",
-                function="create_sp_profile",
+                function="create_sp_profile_v2",
                 params=self.create_params(),
                 op_modifies=True,
             )
@@ -144,7 +144,7 @@ def _build_action_module():
             result = None
             result = self.catalystcenter.exec(
                 family="network_settings",
-                function="update_sp_profile",
+                function="update_sp_profile_v2",
                 params=self.update_all_params(),
                 op_modifies=True,
             )

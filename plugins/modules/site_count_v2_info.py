@@ -32,7 +32,7 @@ seealso:
     link: https://developer.cisco.com/docs/dna-center/#!get-site-count
 notes:
   - SDK Method used are
-    sites.Sites.get_site_count,
+    sites.Sites.get_site_count_v2,
   - Paths used are
     get /dna/intent/api/v2/site/count,
 """

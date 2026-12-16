@@ -29,7 +29,7 @@ seealso:
     link: https://developer.cisco.com/docs/dna-center/#!get-client-enrichment-details
 notes:
   - SDK Method used are
-    clients.Clients.get_client_enrichment_details,
+    clients.Clients.get_client_enrichment_details_v2,
   - Paths used are
     get /dna/intent/api/v2/client-enrichment-details,
 """

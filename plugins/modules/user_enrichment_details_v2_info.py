@@ -28,7 +28,7 @@ seealso:
     link: https://developer.cisco.com/docs/dna-center/#!get-user-enrichment-details
 notes:
   - SDK Method used are
-    users.Users.get_user_enrichment_details,
+    users.Users.get_user_enrichment_details_v2,
   - Paths used are
     get /dna/intent/api/v2/user-enrichment-details,
 """

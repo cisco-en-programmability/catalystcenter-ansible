@@ -42,7 +42,7 @@ seealso:
     link: https://developer.cisco.com/docs/dna-center/#!l-an-automation-stop-and-update-devices
 notes:
   - SDK Method used are
-    lan_automation.LanAutomation.lan_automation_stop_and_update_devices,
+    lan_automation.LanAutomation.lan_automation_stop_and_update_devices_v2,
   - Paths used are
     put /dna/intent/api/v2/lan-automation/{id},
 """

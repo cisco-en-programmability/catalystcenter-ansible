@@ -68,10 +68,19 @@ class CatalystCenterBase:
         self.status = "success"
         catalystcenter_params = self.get_catalystcenter_params(self.params)
         self.user_agent = build_user_agent(getattr(module, "_name", None))
-        self.catalystcenter = CatalystCenterSDK(
-            params=catalystcenter_params,
-            user_agent=self.user_agent,
-        )
+        try:
+            self.catalystcenter = CatalystCenterSDK(
+                params=catalystcenter_params,
+                user_agent=self.user_agent,
+            )
+        except Exception as e:
+            self.module.fail_json(
+                msg=(
+                    "An error occurred when connecting to Cisco Catalyst Center."
+                    " The error was: {error}"
+                ).format(error=to_native(e)),
+                status=getattr(e, "status_code", None),
+            )
         self.catalystcenter_apply = {"exec": self.catalystcenter._exec}
         self.get_diff_state_apply = {
             "merged": self.get_diff_merged,

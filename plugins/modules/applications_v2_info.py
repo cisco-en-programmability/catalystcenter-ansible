@@ -46,7 +46,7 @@ seealso:
     link: https://developer.cisco.com/docs/dna-center/#!get-applications
 notes:
   - SDK Method used are
-    application_policy.ApplicationPolicy.get_applications,
+    application_policy.ApplicationPolicy.get_applications_v2,
   - Paths used are
     get /dna/intent/api/v2/applications,
 """

@@ -50,8 +50,8 @@ seealso:
     link: https://developer.cisco.com/docs/dna-center/#!update-sp-profile
 notes:
   - SDK Method used are
-    network_settings.NetworkSettings.create_sp_profile,
-    network_settings.NetworkSettings.update_sp_profile,
+    network_settings.NetworkSettings.create_sp_profile_v2,
+    network_settings.NetworkSettings.update_sp_profile_v2,
   - Paths used are
     post /dna/intent/api/v2/service-provider,
     put /dna/intent/api/v2/service-provider,

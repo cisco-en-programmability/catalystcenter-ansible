@@ -85,7 +85,7 @@ def _build_action_module():
 
             response = catalystcenter.exec(
                 family="lan_automation",
-                function="lan_automation_start",
+                function="lan_automation_start_v2",
                 op_modifies=True,
                 params=self.get_object(self._task.args),
             )

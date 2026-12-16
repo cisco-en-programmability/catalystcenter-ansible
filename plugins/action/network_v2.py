@@ -82,7 +82,7 @@ def _build_action_module():
             try:
                 items = self.catalystcenter.exec(
                     family="network_settings",
-                    function="get_network",
+                    function="get_network_v2",
                     params=self.get_all_params(name=name),
                 )
                 if isinstance(items, dict):
@@ -143,7 +143,7 @@ def _build_action_module():
         def create(self):
             result = self.catalystcenter.exec(
                 family="network_settings",
-                function="create_network",
+                function="create_network_v2",
                 params=self.create_params(),
                 op_modifies=True,
             )
@@ -164,7 +164,7 @@ def _build_action_module():
                     self.new_object.update(dict(site_id=id_))
             result = self.catalystcenter.exec(
                 family="network_settings",
-                function="update_network",
+                function="update_network_v2",
                 params=self.update_by_id_params(),
                 op_modifies=True,
             )

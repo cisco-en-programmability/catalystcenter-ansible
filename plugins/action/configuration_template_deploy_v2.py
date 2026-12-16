@@ -95,7 +95,7 @@ def _build_action_module():
 
             response = catalystcenter.exec(
                 family="configuration_templates",
-                function="deploy_template",
+                function="deploy_template_v2",
                 op_modifies=True,
                 params=self.get_object(self._task.args),
             )

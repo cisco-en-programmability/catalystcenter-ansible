@@ -28,7 +28,7 @@ seealso:
     link: https://developer.cisco.com/docs/dna-center/#!get-issue-enrichment-details
 notes:
   - SDK Method used are
-    issues.Issues.get_issue_enrichment_details,
+    issues.Issues.get_issue_enrichment_details_v2,
   - Paths used are
     get /dna/intent/api/v2/issue-enrichment-details,
 """

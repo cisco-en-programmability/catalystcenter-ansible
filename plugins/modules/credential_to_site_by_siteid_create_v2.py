@@ -46,7 +46,7 @@ seealso:
     link: https://developer.cisco.com/docs/dna-center/#!assign-device-credential-to-site
 notes:
   - SDK Method used are
-    network_settings.NetworkSettings.assign_device_credential_to_site,
+    network_settings.NetworkSettings.assign_device_credential_to_site_v2,
   - Paths used are
     post /dna/intent/api/v2/credential-to-site/{siteId},
 """

@@ -28,7 +28,7 @@ seealso:
     link: https://developer.cisco.com/docs/dna-center/#!delete-sp-profile
 notes:
   - SDK Method used are
-    network_settings.NetworkSettings.delete_sp_profile,
+    network_settings.NetworkSettings.delete_sp_profile_v2,
   - Paths used are
     delete /dna/intent/api/v2/sp-profile/{spProfileName},
 """

@@ -46,7 +46,7 @@ seealso:
     link: https://developer.cisco.com/docs/dna-center/#!get-application-sets
 notes:
   - SDK Method used are
-    application_policy.ApplicationPolicy.get_application_sets,
+    application_policy.ApplicationPolicy.get_application_sets_v2,
   - Paths used are
     get /dna/intent/api/v2/application-policy-application-set,
 """

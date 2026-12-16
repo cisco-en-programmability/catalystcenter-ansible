@@ -528,3 +528,6 @@ releases:
         - template_workflow_manager - Report template deployment failures accurately, including failures identified by deployment IDs.
         - user_role_workflow_manager - Improve sanitized reporting of user and role update failures, including HTTP errors and timeouts.
         - lan_automation_workflow_manager and switch refresh workflows - Improve handling of readiness, onboarding, and error-reporting paths.
+        - auth_token_create - Fixed the token request, which always failed with missing ``username`` and ``password``.
+        - Action plugins and workflow manager modules - Login and connection errors are now returned as a regular failed result with ``msg`` and ``status`` instead of an exception.
+        - v2 modules such as ``site_v2_info``, ``network_v2`` and ``applications_v2_info`` - Now call the documented v2 endpoints with every ``catalystcenter_version`` instead of v1. ``applications_v2_info`` and ``application_policy_application_set_info`` now require ``attributes``, ``offset`` and ``limit``, as the v2 API does.
